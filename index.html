@@ -289,6 +289,10 @@ details.adv .try { margin-top: 10px; }
         <label class="sr-only" for="trySample">Ảnh mẫu</label><select id="trySample" name="sample" autocomplete="off" style="width:auto"></select>
         <button type="button" id="tryStop" hidden>Dừng</button>
       </div>
+      <div id="testBox" hidden style="margin-top:12px;text-align:center">
+        <button type="button" class="primary" id="tryTestRun"></button>
+        <p class="muted" style="font-size:13px;margin-top:6px">Ảnh chưa dùng để train, lấy theo tên file. Chỉ hiện box model đoán, không có đáp án: nhiều box hơn chưa chắc đúng hơn.</p>
+      </div>
       <details class="adv"><summary>Tuỳ chọn: model, round, ngưỡng</summary>
         <div class="try card">
           <fieldset><legend>Model</legend>
@@ -846,6 +850,9 @@ async function loadModels() {
   try { models = await api("/api/models"); loaded.models = true; }
   catch (e) { $("#tryError").textContent = e.message; return; }
   renderRounds();
+  const test = models.test || [];
+  $("#testBox").hidden = !test.length || models.main.length < 2;
+  $("#tryTestRun").textContent = `So round ${models.main[0]} và round ${models.best} trên ${test.length} ảnh test`;
   $("#trySample").innerHTML = models.samples.length
     ? models.samples.map((s) => `<option value="${esc(s)}">${esc(s)}</option>`).join("")
     : `<option value="">Không có ảnh val (dataset/val/images trống)</option>`;
@@ -885,14 +892,15 @@ function pick(files) {
     : `Không có ảnh JPG/PNG nào${notes.length ? ` (${notes.join(", ")})` : ""}. Chọn lại.`;
 }
 let running = false;
-function start(upload) {
+function start(upload, preset) {
   if (running) return;
-  runModels(upload);
+  runModels(upload, preset);
 }
 function pickAndRun(files) { if (running) return; pick(files); if (chosen.length) start(true); }
 for (const id of ["#tryFiles", "#tryFolder"]) $(id).addEventListener("change", (e) => { pickAndRun([...e.target.files]); e.target.value = ""; });
 $("#trySampleRun").addEventListener("click", () => start(false));
 $("#tryForm").addEventListener("submit", (e) => e.preventDefault());
+$("#tryTestRun").addEventListener("click", () => start(false, { samples: models.test, rounds: [models.main[0], models.best] }));
 
 /* drag and drop: files, or folders read recursively */
 async function walk(entry, out) {
@@ -928,18 +936,19 @@ function renderSummary(stats, rounds, done, total) {
   $("#trySummary").innerHTML = `<div class="card" style="margin-top:12px"><h3>Tổng hợp ${NF.format(done)}/${NF.format(total)} ảnh</h3><p class="muted">Cùng ngưỡng conf, thời gian đo trên CPU.</p><div class="scroll"><table><thead><tr><th scope="col">Round</th><th scope="col">Ảnh đã chạy</th><th scope="col">Tổng box</th><th scope="col">Box / ảnh</th><th scope="col">ms / ảnh</th><th scope="col" style="text-align:left">Theo lớp</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
 }
 
-async function runModels(upload) {
+async function runModels(upload, preset) {
   const form = $("#tryForm"), err = $("#tryError"), out = $("#tryOut"), btn = $("#trySampleRun"), progress = $("#tryProgress");
   err.textContent = "";
-  const rounds = [...form.querySelectorAll("input[name=round]:checked")].map((i) => Number(i.value)).sort((a, b) => a - b);
-  const aux = form.model.value === "aux", conf = Number(form.conf.value);
+  const rounds = preset ? preset.rounds : [...form.querySelectorAll("input[name=round]:checked")].map((i) => Number(i.value)).sort((a, b) => a - b);
+  const aux = !preset && form.model.value === "aux", conf = Number(form.conf.value);
   if (!rounds.length) { err.textContent = "Mở “Tuỳ chọn” và chọn ít nhất một round."; return; }
-  if (!upload && !form.sample.value) { err.textContent = "Không có ảnh mẫu. Kéo ảnh của bạn vào khung trên."; return; }
-  const jobs = upload ? chosen.map((f) => ({ file: f, name: f.webkitRelativePath || f.name })) : [{ sample: form.sample.value, name: form.sample.value }];
+  if (!upload && !preset && !form.sample.value) { err.textContent = "Không có ảnh mẫu. Kéo ảnh của bạn vào khung trên."; return; }
+  const jobs = upload ? chosen.map((f) => ({ file: f, name: f.webkitRelativePath || f.name }))
+    : (preset ? preset.samples : [form.sample.value]).map((s) => ({ sample: s, name: s }));
   const many = jobs.length > 1;
   const stats = Object.fromEntries(rounds.map((n) => [n, { images: 0, boxes: 0, ms: 0, cls: {} }]));
   stopRequested = false;
-  running = true; btn.disabled = true; btn.textContent = "Đang chạy…";
+  running = true; $("#tryTestRun").disabled = true; btn.disabled = true; btn.textContent = "Đang chạy…";
   $("#tryStop").hidden = !many; $("#tryStop").disabled = false;
   out.setAttribute("aria-busy", "true"); out.innerHTML = ""; $("#trySummary").innerHTML = "";
   progress.textContent = "Đang nạp model, ảnh đầu tiên mất vài giây…"; progress.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -975,7 +984,7 @@ async function runModels(upload) {
     renderSummary(stats, rounds, done, jobs.length);
   }
   progress.textContent = many ? (stopRequested ? `Đã dừng sau ${NF.format(done)}/${NF.format(jobs.length)} ảnh.` : `Xong ${NF.format(done)} ảnh. Rê chuột lên khung để xem lớp.`) : "";
-  running = false; btn.disabled = false; btn.textContent = "Chạy thử ảnh mẫu"; $("#tryStop").hidden = true; out.removeAttribute("aria-busy");
+  running = false; $("#tryTestRun").disabled = false; btn.disabled = false; btn.textContent = "Chạy thử ảnh mẫu"; $("#tryStop").hidden = true; out.removeAttribute("aria-busy");
 }
 
 show();
