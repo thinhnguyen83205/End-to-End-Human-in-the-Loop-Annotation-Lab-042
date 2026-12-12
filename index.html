@@ -178,6 +178,7 @@ details.adv .try { margin-top: 10px; }
       <li><a href="#nguoi-sua">2. Người đã sửa gì</a></li>
       <li><a href="#ca-kho">3. Ca khó</a></li>
       <li><a href="#thu-model">4. Thử model</a></li>
+      <li><a href="#vong-lap">5. Chạy thử vòng lặp</a></li>
     </ul>
   </nav>
 </header>
@@ -196,6 +197,7 @@ details.adv .try { margin-top: 10px; }
       <ol class="stages" id="stages" aria-label="Các bước của round hiện tại"></ol>
       <div id="action"></div>
       <div id="stopRule"></div>
+      <p style="margin-top:8px"><a href="#vong-lap"><b>▶ Chạy thử vòng lặp này</b></a></p>
     </div>
     <div class="grid g2" style="margin-bottom:16px">
       <div class="card">
@@ -313,6 +315,22 @@ details.adv .try { margin-top: 10px; }
     <p id="tryProgress" class="muted" aria-live="polite" style="margin-top:12px"></p>
     <div id="trySummary"></div>
     <div class="grid" id="tryOut" style="margin-top:16px"><div class="empty">Kết quả hiện ở đây: trái là model lúc đầu (round 0), phải là model tốt nhất.</div></div>
+  </section>
+
+  <!-- 5 ---------------------------------------------------------------- -->
+  <section id="view-vong-lap" aria-labelledby="h-loop" hidden>
+    <div class="head">
+      <h2 id="h-loop">Chạy thử vòng lặp</h2>
+      <p class="muted">Phát lại lần chạy thật: số liệu thật, thời gian rút ngắn. Bấm thoải mái, không đụng tới dữ liệu.</p>
+    </div>
+    <div class="row">
+      <button type="button" class="primary" id="playStart">▶ Bắt đầu</button>
+      <button type="button" id="playReset">Làm lại</button>
+      <b id="playRound"></b>
+    </div>
+    <ol class="stages" id="playStages" aria-label="Sáu bước của một round"></ol>
+    <div id="playAsk" aria-live="polite"></div>
+    <div id="playTable"></div>
   </section>
 </main>
 
@@ -467,7 +485,7 @@ async function predictInBrowser({ round, conf, image }) {
 }
 
 /* ---------- routing: #view?key=value keeps the screen, round and image in the URL ---------- */
-const VIEWS = ["tong-quan", "nguoi-sua", "ca-kho", "thu-model"];
+const VIEWS = ["tong-quan", "nguoi-sua", "ca-kho", "thu-model", "vong-lap"];
 function route() {
   const [view, query] = location.hash.slice(1).split("?");
   return { view: VIEWS.includes(view) ? view : "tong-quan", q: new URLSearchParams(query || "") };
@@ -487,6 +505,7 @@ function show() {
   if (view === "nguoi-sua") loadEdits(q.get("r"), q.get("img"));
   if (view === "ca-kho") loadHard(q.get("r"), q.get("g"));
   if (view === "thu-model" && !loaded.models) loadModels();
+  if (view === "vong-lap") loadReplay();
 }
 addEventListener("hashchange", show);
 $("#reload").addEventListener("click", () => { for (const k in loaded) delete loaded[k]; show(); });
@@ -715,6 +734,73 @@ async function loadOverview() {
     s.rounds.map((r) => `<tr><td>Round ${r.round}${r.round === st.best_round ? " · tốt nhất" : ""}</td><td>${r.round === 0 ? "tập seed" : r.hard != null ? `${n(r.hard)} khó + ${n(r.random)} ngẫu nhiên` : dash}</td><td>${n(r.images)}</td><td>${n(r.accepted)}</td><td>${n(r.returned)}</td><td>${n(r.train_images)}</td><td>${r.map == null ? dash : f4.format(r.map)}</td><td>${r.gain == null ? dash : (r.gain >= 0 ? "+" : "−") + f4.format(Math.abs(r.gain))}</td><td>${r.aux_map == null ? dash : f4.format(r.aux_map)}</td></tr>`).join("")
   }</tbody></table>`;
 }
+
+/* ---------- 5. replay the loop: the recorded numbers of the real run, one step at a time ---------- */
+const PLAY_STEPS = ["Máy gán nhãn", "Đưa vào CVAT", "Người review + QC", "Export nhãn", "Đóng gói dữ liệu", "Train + chọn ảnh"];
+let playToken = 0, playReady = false;
+async function loadReplay() {
+  if (playReady) return;
+  try { await getSummary(); } catch (e) { $("#playAsk").innerHTML = `<p class="error">${esc(e.message)}</p>`; return; }
+  playReady = true; resetReplay();
+}
+const playRounds = () => summary.rounds.filter((r) => r.edits && r.map != null);
+function playSteps(texts, at, human) {
+  $("#playStages").innerHTML = PLAY_STEPS.map((name, i) => {
+    const cls = i < at ? "done" : i === at ? (human ? "human" : "running") : "";
+    return `<li class="${cls}"><b>${i + 1}. ${name}</b>${texts[i] || (i === at ? "đang chạy…" : "chưa tới")}</li>`;
+  }).join("");
+}
+function playRows(done) {
+  $("#playTable").innerHTML = !done.length ? "" : `<div class="card" style="margin-top:12px"><h3>Kết quả từng round</h3><div class="scroll"><table><thead><tr><th scope="col">Round</th><th scope="col">Ảnh người duyệt</th><th scope="col">Box người sửa</th><th scope="col">mAP50-95 (val)</th><th scope="col">Tăng</th></tr></thead><tbody>${done.map((r) => {
+    const e = r.edits;
+    return `<tr><td>Round ${r.round}</td><td>${NF.format(r.accepted)}</td><td>${NF.format(e.adjusted + e.class_changed + e.removed + e.added)}</td><td>${f4.format(r.map)}</td><td>${r.gain == null ? "—" : (r.gain >= 0 ? "+" : "−") + f4.format(Math.abs(r.gain))}</td></tr>`;
+  }).join("")}</tbody></table></div></div>`;
+}
+function resetReplay() {
+  playToken += 1;
+  $("#playStart").hidden = false; $("#playRound").textContent = ""; $("#playAsk").innerHTML = "";
+  playSteps([], -1); playRows([]);
+}
+/* a panel with one button; resolves when the visitor presses it */
+const ask = (kind, html, button) => new Promise((ok) => {
+  $("#playAsk").innerHTML = `<div class="alert ${kind}">${html}<p style="margin-top:8px"><button type="button" class="primary">${button}</button></p></div>`;
+  $("#playAsk button").addEventListener("click", () => { $("#playAsk").innerHTML = ""; ok(); });
+});
+async function replay() {
+  const token = ++playToken, rounds = playRounds(), st = summary.stop, done = [];
+  const wait = () => new Promise((ok) => setTimeout(ok, 900));
+  $("#playStart").hidden = true;
+  if (!rounds.length) { $("#playAsk").innerHTML = `<div class="empty">Chưa có round nào chạy xong.</div>`; return; }
+  for (const [i, r] of rounds.entries()) {
+    const e = r.edits, n = r.round, t = [], next = rounds[i + 1];
+    const draft = e.unchanged + e.adjusted + e.class_changed + e.removed, final = draft - e.removed + e.added;
+    $("#playRound").textContent = `Round ${n}${n === 0 ? " · tập seed" : ` · ${NF.format(r.hard)} ảnh khó + ${NF.format(r.random)} ngẫu nhiên`}`;
+    const auto = async (step, text) => { playSteps(t, step); await wait(); t[step] = text; return token === playToken; };
+    if (!await auto(0, `${NF.format(draft)} box trên ${NF.format(r.images)} ảnh`)) return;
+    if (!await auto(1, `${NF.format(r.images)} ảnh chờ người`)) return;
+    playSteps(t, 2, true);
+    await ask("", `<b>Máy dừng lại chờ người.</b> Người xem từng ảnh: giữ, sửa, xoá hoặc vẽ thêm box. <a href="#nguoi-sua?r=${n}">Xem ảnh đã sửa của round này</a>.`, "Tôi là người duyệt: xong");
+    if (token !== playToken) return;
+    t[2] = `giữ ${NF.format(e.unchanged)}, sửa ${NF.format(e.adjusted + e.class_changed)}, xoá ${NF.format(e.removed)}, thêm ${NF.format(e.added)}`;
+    if (!await auto(3, `${NF.format(final)} box sau QC`)) return;
+    if (!await auto(4, `phiên bản ${esc(r.tag || "—")}`)) return;
+    if (!await auto(5, `${NF.format(r.train_images)} ảnh → mAP ${f4.format(r.map)}`)) return;
+    playSteps(t, 6); done.push(r); playRows(done);
+    const gain = r.gain == null ? "" : `mAP ${r.gain >= 0 ? "tăng" : "giảm"} <b class="num">${f4.format(Math.abs(r.gain))}</b>`;
+    if (next) {
+      await ask("ok", `<b>Round ${n} xong.</b> ${gain ? `${gain}, đạt ngưỡng ${f3.format(st.min_gain)}. ` : ""}Model chọn ${NF.format(next.hard + next.random)} ảnh cho round sau. <a href="#ca-kho?r=${next.round}">Xem ảnh được chọn</a>.`, `Chạy round ${next.round}`);
+      if (token !== playToken) return;
+    } else if (st.stopped) {
+      const test = summary.final_test;
+      await ask("", `<b>Luật dừng kích hoạt.</b> ${gain || `Đã xong round ${n}`} (ngưỡng ${f3.format(st.min_gain)}). Model tốt nhất: round ${st.best_round}.`, test ? "Chấm tập test (một lần)" : "Kết thúc");
+      if (token !== playToken) return;
+      $("#playAsk").innerHTML = `<div class="alert ok">${test ? `<b>Test (${NF.format(test.images)} ảnh): mAP50-95 = ${f4.format(test.map50_95)}</b>, model round ${esc(test.round)}. ` : ""}<a href="#thu-model">Thử model này với ảnh của bạn →</a></div>`;
+    } else $("#playAsk").innerHTML = `<div class="alert ok"><b>Đã tới round mới nhất.</b></div>`;
+  }
+}
+$("#playStart").addEventListener("click", replay);
+$("#playReset").addEventListener("click", resetReplay);
+$("#reload").addEventListener("click", () => { playReady = false; });
 
 /* ---------- 2. what people changed ---------- */
 let edits = null;
