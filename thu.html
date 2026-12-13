@@ -159,6 +159,16 @@ details.adv summary { cursor: pointer; color: var(--accent); font-weight: 600; w
 details.adv .try { margin-top: 10px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
+<style id="embed-mode">
+  /* thu.html?embed=1: only the try screen, in the dashboard's dark colours */
+  :root.embed { color-scheme: dark; --bg: #11151d; --panel: #171c26; --line: #262d3a; --text: #e6e8ec; --muted: #929aa8; --accent: #2f7fe0; }
+  :root.embed .top, :root.embed .skip { display: none; }
+  :root.embed main { padding: 4px 4px 24px; max-width: none; }
+  :root.embed h2 { scroll-margin-top: 0; }
+  :root.embed button:hover { border-color: #3a4456; }
+  :root.embed button.primary:hover { background: #2569bd; }
+</style>
+<script>if (new URLSearchParams(location.search).has("embed")) document.documentElement.classList.add("embed");</script>
 </head>
 <body>
 <a class="skip" href="#main">Bỏ qua tới nội dung</a>
