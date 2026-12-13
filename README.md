@@ -16,6 +16,7 @@ Vòng lặp active learning trên BDD100K, 6 lớp. Cả hai trang là bản ch�
   | YOLO26n | 0,2196 | 0,2638 |
   | RT-DETR-L | 0,3352 | 0,3669 |
 
+- Công gán ước tính (màn 5): so box model gán nháp trên 300 ảnh val với nhãn gốc, round 0 → 5, box phải vẽ mới giảm 17% nhưng tổng thao tác sửa gần như không đổi (−2%). Không phải thời gian người gán.
 - "Thử model" (màn 7) dùng model YOLO26n của bộ 10K (`10k/`). 12 ảnh mẫu lấy từ pool 10K mà model chưa train; 12 ảnh test chỉ kèm box model đoán.
 
 ## `thu.html`: kết quả người review thật (bộ 2K)
