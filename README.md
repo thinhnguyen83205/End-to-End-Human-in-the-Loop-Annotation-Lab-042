@@ -8,16 +8,23 @@ Vòng lặp active learning trên BDD100K, 6 lớp. Cả hai trang là bản ch�
 
 - **Nhãn là nhãn gốc BDD100K được nạp vào CVAT, không phải người gán.** Đây là mô phỏng để xem vòng lặp chọn ảnh và train.
 - Seed 2.000 ảnh, mỗi round thêm 500 ảnh khó, train 5 epoch trên GPU laptop (RTX 4060).
-- mAP50-95 val của YOLO26n: 0,215 (round 0) lên 0,254 (round 4).
-- Tập test chưa được chấm.
+- mAP50-95 val của YOLO26n: 0,215 (round 0) lên 0,262 (round 5). Dừng ở round 5 do đạt số round tối đa (6), mAP chưa chững.
+- Test 500 ảnh, chấm sau khi vòng lặp dừng (màn 6):
 
-## `thu.html`: kết quả người review thật (bộ 2K) và thử model
+  | Model | round 0 | round 5 |
+  |---|---|---|
+  | YOLO26n | 0,2196 | 0,2638 |
+  | RT-DETR-L | 0,3352 | 0,3669 |
+
+- "Thử model" (màn 7) dùng model YOLO26n của bộ 10K (`10k/`). 12 ảnh mẫu lấy từ pool 10K mà model chưa train; 12 ảnh test chỉ kèm box model đoán.
+
+## `thu.html`: kết quả người review thật (bộ 2K)
 
 - Model tốt nhất: round 2, mAP50-95 val 0,1996, test 0,2006 (tập test chấm một lần).
 - Vòng lặp dừng sau round 3 vì val mAP50-95 không tăng (0,1940).
 - 12 ảnh test (theo tên file, không chọn) được hiện sau khi đã chấm xong, chỉ kèm box model đoán, không kèm đáp án.
 - "Thử model": ảnh bạn đưa vào chạy ngay trong trình duyệt (YOLO26n, ONNX), không gửi đi đâu.
 
-Không so trực tiếp hai bộ: khác tập val và số epoch.
+Không so trực tiếp hai bộ: cùng tập val và test nhưng khác số epoch, cỡ seed và nguồn nhãn.
 
 Model: Ultralytics YOLO26n (AGPL-3.0). Ảnh: BDD100K.
