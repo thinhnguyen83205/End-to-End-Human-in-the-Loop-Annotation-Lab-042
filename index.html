@@ -232,11 +232,6 @@ input[type=range] { accent-color: var(--accent); width: 140px; }
 </style>
 </head>
 <body>
-<div id="snapBanner">
-  <b>Mô phỏng active learning trên bộ 10K bằng nhãn gốc BDD100K</b> — bước review/QC được nạp nhãn gốc,
-  <b>không phải người gán</b>. Số liệu chụp lúc 12:17 ngày 13/12/2026; đã chấm test (màn 6).
-  <a href="#human">Kết quả người review thật (bộ 2K) →</a>
-</div>
 
 
 <header class="top">
@@ -1593,7 +1588,7 @@ function renderReal() {
     : w ? ["warn", `Chờ · round ${st.round} · ${REAL_STAGES[st.stage]?.[0] || st.stage}`]
     : LIVE.running_pid ? ["run", `Đang chạy · round ${st.round} · ${REAL_STAGES[st.stage]?.[0] || st.stage}`] : ["", `Đang tắt · round ${st.round} · ${REAL_STAGES[st.stage]?.[0] || st.stage}`];
   const [dot2, text2] = live && c.phase !== "error" && !ended ? ["run", `Đang chạy · round ${st.round} · ${live.text}`] : [dot, text];
-  $("#topStatus").innerHTML = `<span>Số liệu đến round ${st.round} · bộ 10K</span>`; 0 && `<span class="dot ${dot2}"></span><span>${esc(text2)}</span>${whereTag(c.where, true)}<span class="tag real">SỐ ĐO</span>`;
+  $("#topStatus").innerHTML = `<span>Số liệu đến round ${st.round} · bộ 10K mô phỏng (nhãn gốc)</span>`; 0 && `<span class="dot ${dot2}"></span><span>${esc(text2)}</span>${whereTag(c.where, true)}<span class="tag real">SỐ ĐO</span>`;
   const si = Math.max(0, stages.indexOf(st.stage)), done = ended ? 1 : si / stages.length;
   $("#sideStatus").innerHTML = `<div class="row"><span class="muted">Pipeline</span><span>${whereTag(c.where, true)} <span class="tag real">SỐ ĐO</span></span></div>
     <div class="row"><span><span class="dot ${dot2}" style="display:inline-block;margin-right:7px"></span>Round ${st.round}</span><span class="num">${nf(done * 100)}%</span></div>
