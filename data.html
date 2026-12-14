@@ -1,0 +1,1189 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<title>Active learning BDD100K · Demo G05</title>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #ffffff; --panel: #f3f6fa; --line: #dde3ea; --text: #1a1a1a; --muted: #5b6573; --accent: #0067c0;
+  --blue: #257de0; --orange: #f47230; --aqua: #00b894; --yellow: #f2a600; --pink: #ee7fac; --violet: #6a4ce2;
+  --green: #0a7d1e; --red: #c9302c; --gray: #8a939e; --radius: 8px;
+}
+* { box-sizing: border-box; }
+html { -webkit-tap-highlight-color: rgba(0, 103, 192, .15); }
+@media (pointer: fine) { html { overscroll-behavior: none; } }
+body { margin: 0; font: 15px/1.5 "Segoe UI", system-ui, sans-serif; color: var(--text); background: var(--bg); touch-action: manipulation; }
+h1, h2, h3 { margin: 0; text-wrap: balance; line-height: 1.25; }
+h1 { font-size: 19px; } h2 { font-size: 22px; scroll-margin-top: 120px; } h3 { font-size: 15px; }
+p { margin: 0; }
+.num, td, .kpi b { font-variant-numeric: tabular-nums; }
+.muted { color: var(--muted); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.skip { position: absolute; left: 8px; top: -40px; background: var(--accent); color: #fff; padding: 6px 12px; border-radius: var(--radius); z-index: 10; }
+.skip:focus-visible { top: 8px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* header + nav */
+.top { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); }
+.bar { display: flex; align-items: center; gap: 12px; padding: 10px 24px; flex-wrap: wrap; }
+.bar .grow { flex: 1; min-width: 0; }
+.tag { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.tag.measured { background: #e3f4e6; color: #0a5e18; }
+.tag.trial { background: #ece8fb; color: #4b32b5; }
+.tag.estimate { background: #fff1d6; color: #7a4f00; }
+nav ul { display: flex; gap: 4px; list-style: none; margin: 0; padding: 0 16px; overflow-x: auto; }
+nav a { display: block; padding: 10px 14px; color: var(--muted); text-decoration: none; font-weight: 600; border-bottom: 3px solid transparent; white-space: nowrap; transition: color .15s, border-color .15s; }
+nav a:hover { color: var(--text); }
+nav a[aria-current="page"] { color: var(--accent); border-bottom-color: var(--accent); }
+button, .btn { font: inherit; font-weight: 600; border: 1px solid var(--line); background: var(--bg); color: var(--text); padding: 6px 14px; border-radius: var(--radius); cursor: pointer; transition: background-color .15s, border-color .15s; }
+button:hover { background: var(--panel); border-color: #b9c3cf; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.primary:hover { background: #00559f; }
+button:disabled { opacity: .6; cursor: progress; }
+
+/* layout */
+main { padding: 20px 24px 48px; max-width: 1500px; margin: 0 auto; }
+section[hidden] { display: none; }
+.head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.head p { flex: 1 1 420px; max-width: 72ch; font-size: 14px; }
+.grid { display: grid; gap: 16px; }
+.g2 { grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); }
+.kpis { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); margin-bottom: 16px; }
+.card { border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; background: var(--bg); min-width: 0; }
+.card h3 { margin-bottom: 4px; }
+.card > .muted { font-size: 13px; margin-bottom: 8px; max-width: 80ch; }
+.kpi { display: flex; flex-direction: column; gap: 2px; }
+.kpi span { color: var(--muted); font-size: 13px; font-weight: 600; }
+.kpi b { font-size: 28px; font-weight: 600; line-height: 1.2; }
+.kpi small { font-size: 13px; }
+.up { color: var(--green); } .down { color: var(--red); }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.seg button { border: 0; border-radius: 0; border-right: 1px solid var(--line); }
+.seg button:last-child { border-right: 0; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+.alert { border-left: 4px solid var(--yellow); background: #fff8e6; padding: 10px 14px; border-radius: 0 var(--radius) var(--radius) 0; margin-bottom: 12px; }
+.alert.ok { border-color: var(--green); background: #eaf6ec; }
+.alert.err { border-color: var(--red); background: #fdecec; }
+.empty { padding: 24px; text-align: center; color: var(--muted); background: var(--panel); border-radius: var(--radius); }
+.error { color: var(--red); font-weight: 600; }
+
+/* stages */
+.stages { display: flex; list-style: none; padding: 0; margin: 8px 0 12px; gap: 6px; flex-wrap: wrap; }
+.stages li { flex: 1 1 130px; padding: 8px 10px; border-radius: var(--radius); background: var(--panel); border-top: 4px solid var(--gray); font-size: 13px; }
+.stages li b { display: block; font-size: 14px; }
+.stages .done { border-color: var(--green); } .stages .running { border-color: var(--blue); }
+.stages .human { border-color: var(--yellow); background: #fff8e6; } .stages .error { border-color: var(--red); }
+.stages .idle { border-color: var(--orange); }
+ul.plain { margin: 0; padding-left: 18px; }
+
+/* tables */
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { padding: 6px 10px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
+th { background: #eef3f9; font-weight: 600; }
+
+/* charts */
+.chart { width: 100%; height: auto; display: block; overflow: visible; }
+.chart text { font: 12px "Segoe UI", system-ui, sans-serif; fill: var(--muted); }
+.chart .lbl { fill: var(--text); font-weight: 600; }
+.chart .grid line { stroke: #eceff3; }
+.chart .axis { stroke: #c3cad3; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; margin-bottom: 4px; }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+.legend i.dash { background: repeating-linear-gradient(90deg, currentColor 0 4px, transparent 4px 7px) !important; height: 3px; vertical-align: 3px; }
+#tip { position: fixed; pointer-events: none; background: #1a1a1a; color: #fff; font-size: 13px; padding: 6px 10px; border-radius: 6px; z-index: 20; max-width: 280px; opacity: 0; transition: opacity .1s; }
+#tip.on { opacity: 1; }
+
+/* images with boxes */
+.shot { position: relative; background: #0d1117; border-radius: 6px; overflow: hidden; }
+.shot img { display: block; width: 100%; height: auto; }
+.shot svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.shot rect.b { fill: none; vector-effect: non-scaling-stroke; stroke-width: 2; }
+.shot rect.b.dash { stroke-dasharray: 6 4; }
+figure { margin: 0; min-width: 0; }
+figcaption { font-size: 13px; line-height: 1.4; color: var(--muted); padding-top: 6px; overflow-wrap: anywhere; }
+figcaption b { color: var(--text); }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 12px; }
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+.gallery button { padding: 0; border: 0; background: none; display: block; width: 100%; text-align: left; font-weight: 400; }
+.gallery button:hover .shot { outline: 2px solid var(--accent); }
+
+/* edits: list + viewer */
+.edits { display: grid; grid-template-columns: 300px 1fr; gap: 16px; align-items: start; }
+@media (max-width: 900px) { .edits { grid-template-columns: 1fr; } .g2 { grid-template-columns: 1fr; } }
+#editView { position: sticky; top: 120px; }
+.list { max-height: 72vh; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--line); border-radius: var(--radius); }
+.list button { display: flex; width: 100%; justify-content: space-between; gap: 8px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; font-weight: 400; text-align: left; content-visibility: auto; contain-intrinsic-size: auto 38px; }
+.list button span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.list button[aria-current="true"] { background: #e6f0fa; font-weight: 600; }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; font-size: 13px; }
+.chip i { width: 14px; height: 3px; display: inline-block; }
+
+/* try model form */
+form.try { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px 24px; align-items: start; }
+fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+legend, label.t { font-weight: 600; font-size: 13px; display: block; margin-bottom: 4px; }
+.opts { display: flex; gap: 6px; flex-wrap: wrap; }
+.opts label { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; }
+.opts label:has(input:checked) { border-color: var(--accent); background: #e6f0fa; }
+.opts label.pick { font-weight: 600; background: var(--bg); }
+.opts label.pick:hover { background: var(--panel); }
+.opts label.pick:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rounds { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; }
+select, input[type="file"] { font: inherit; width: 100%; padding: 5px 8px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); color: var(--text); }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+dialog { border: 0; border-radius: var(--radius); padding: 16px; max-width: min(1200px, 94vw); width: 100%; overscroll-behavior: contain; }
+dialog::backdrop { background: rgba(0, 0, 0, .6); }
+dialog header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 12px; }
+details.how { font-size: 13px; color: var(--muted); margin: -6px 0 14px; max-width: 90ch; }
+details.how summary { cursor: pointer; color: var(--accent); font-weight: 600; width: max-content; }
+details.how p { margin-top: 6px; }
+.note { font-size: 14px; margin-top: 4px; }
+table.left th, table.left td { text-align: left; white-space: normal; vertical-align: top; }
+.flow li { flex-basis: 150px; }
+.mock { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; }
+.mock .t { font-weight: 600; font-size: 13px; display: block; margin: 8px 0 4px; }
+.mock input[type="text"] { font: inherit; width: 100%; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--radius); }
+.mock svg { width: 100%; height: auto; border-radius: var(--radius); }
+.take { font-size: 20px; font-weight: 600; line-height: 1.35; margin: 0 0 14px; text-wrap: balance; }
+.take:empty { display: none; }
+.take em { font-style: normal; color: var(--accent); }
+input[type="file"].sr-only { width: 1px; padding: 0; border: 0; }
+.drop { border: 2px dashed #9fb4cc; border-radius: 12px; background: var(--panel); padding: 34px 16px; text-align: center; }
+.drop.over { border-color: var(--accent); background: #e6f0fa; }
+.drop b { display: block; font-size: 19px; margin-bottom: 10px; }
+.drop .opts, .drop + .opts { justify-content: center; }
+details.adv { margin-top: 12px; }
+details.adv summary { cursor: pointer; color: var(--accent); font-weight: 600; width: max-content; }
+details.adv .try { margin-top: 10px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Bỏ qua tới nội dung</a>
+<header class="top">
+  <div class="bar">
+    <div class="grow">
+      <h1>Active learning gán nhãn BDD100K</h1>
+      <p class="muted" id="sub">G05 · A-042 · 6 lớp xe, biển báo, đèn, người đi bộ</p>
+    </div>
+    <div class="seg" role="group" aria-label="Chọn bộ dữ liệu" id="datasets" hidden></div>
+    <span id="source" class="tag measured">Đo thực tế</span>
+    <span id="status" class="tag" aria-live="polite">Đang tải…</span>
+    <button type="button" id="reload" hidden>Làm mới</button>
+  </div>
+  <nav aria-label="Màn hình demo">
+    <ul>
+      <li><a href="index.html">← Trang chính</a></li>
+      <li><a href="#du-lieu">Bộ dữ liệu</a></li>
+      <li><a href="#huong-phat-trien">Hướng phát triển</a></li>
+    </ul>
+  </nav>
+</header>
+
+<main id="main" tabindex="-1">
+  <!-- 1 ---------------------------------------------------------------- -->
+  <section id="view-tong-quan" aria-labelledby="h-overview" hidden>
+    <div class="head">
+      <h2 id="h-overview">Tổng quan</h2>
+      <p class="muted">Máy gán nhãn → người sửa → train → chọn ảnh khó → lặp lại. Điểm chấm trên tập val 300 ảnh.</p>
+    </div>
+    <p class="take" id="takeOverview"></p>
+    <div class="grid kpis" id="kpis"></div>
+    <div class="card" style="margin-bottom:16px">
+      <h3 id="loopTitle">Vòng lặp</h3>
+      <ol class="stages" id="stages" aria-label="Các bước của round hiện tại"></ol>
+      <div id="action"></div>
+      <div id="stopRule"></div>
+      <p style="margin-top:8px"><a href="#vong-lap"><b>▶ Chạy thử vòng lặp này</b></a></p>
+    </div>
+    <div class="grid g2" style="margin-bottom:16px">
+      <div class="card">
+        <h3>mAP50-95 qua từng round</h3>
+        <p class="muted">YOLO26n là model nộp. RT-DETR-L chỉ dùng để tìm ảnh khó.</p>
+        <div id="mapChart"></div>
+      </div>
+      <div class="card">
+        <h3 id="classTitle">AP50-95 từng lớp</h3>
+        <p class="muted">YOLO26n, trước và sau active learning.</p>
+        <div id="classChart"></div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Từng round</h3>
+      <div class="scroll" id="roundTable"></div>
+    </div>
+  </section>
+
+  <!-- 2 ---------------------------------------------------------------- -->
+  <section id="view-nguoi-sua" aria-labelledby="h-edits" hidden>
+    <div class="head">
+      <h2 id="h-edits">Người đã sửa gì</h2>
+      <p class="muted">Nhãn máy đề xuất so với nhãn sau QC.</p>
+    </div>
+    <details class="how"><summary>Cách so khớp</summary><p>Hai box là cùng vật khi IoU ≥ 0,5; giữ nguyên khi IoU ≥ 0,9. Cùng luật với bước export của TV3.</p></details>
+    <p class="take" id="takeEdits"></p>
+    <div class="card" style="margin-bottom:16px">
+      <h3>Người xử lý box của máy ra sao</h3>
+      <div id="editShare"></div>
+    </div>
+    <div class="row"><span class="muted" id="editRoundLabel">Round</span><div class="seg" role="group" aria-labelledby="editRoundLabel" id="editRounds"></div><span class="muted" id="editInfo"></span><label class="chip"><input type="checkbox" id="editLabels"> Hiện chữ</label></div>
+    <div class="edits">
+      <div>
+        <p class="muted" id="listLabel" style="margin-bottom:6px;font-size:13px">Sửa nhiều nhất lên đầu</p>
+        <div class="list" id="editList" role="list" aria-labelledby="listLabel"></div>
+      </div>
+      <div id="editView"><div class="empty">Chọn một ảnh bên trái.</div></div>
+    </div>
+  </section>
+
+  <!-- 3 ---------------------------------------------------------------- -->
+  <section id="view-ca-kho" aria-labelledby="h-hard" hidden>
+    <div class="head">
+      <h2 id="h-hard">Ca khó</h2>
+      <p class="muted">Ảnh hai model bất đồng hoặc không chắc được đưa cho người gán trước.</p>
+    </div>
+    <details class="how"><summary>Cách tính điểm</summary><p>Điểm = 0,6 × hạng(bất đồng giữa YOLO26n và RT-DETR-L) + 0,4 × hạng(box conf 0,25–0,6). Mỗi round lấy 90 ảnh điểm cao nhất (mỗi bối cảnh ≤ 40%) và 10 ảnh ngẫu nhiên làm đối chứng.</p></details>
+    <div class="row"><span class="muted" id="hardRoundLabel">Chọn cho</span><div class="seg" role="group" aria-labelledby="hardRoundLabel" id="hardRounds"></div><span class="muted" id="hardBy"></span></div>
+    <p class="take" id="takeHard"></p>
+    <div class="grid kpis" id="hardKpis"></div>
+    <div class="grid" style="margin-bottom:16px">
+      <div class="card">
+        <h3>Ảnh nào được chọn</h3>
+        <p class="muted">Mỗi chấm là một ảnh. Phải: bất đồng nhiều. Trên: không chắc nhiều.</p>
+        <div id="scatter"></div>
+      </div>
+      <div class="card">
+        <h3>Ảnh được chọn</h3>
+        <div class="row" style="margin:6px 0">
+          <div class="seg" role="group" aria-label="Nhóm ảnh" id="hardGroup">
+            <button type="button" data-g="hard" aria-pressed="true">Ảnh khó</button>
+            <button type="button" data-g="random" aria-pressed="false">Ngẫu nhiên</button>
+          </div>
+        </div>
+        <div class="legend"><span><i style="background:var(--blue)"></i>YOLO26n</span><span style="color:var(--orange)"><i class="dash"></i><span style="color:var(--text)">RT-DETR-L</span></span><span class="muted">conf ≥ 0,25 · bấm để phóng to</span></div>
+        <div class="gallery" id="gallery"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 ---------------------------------------------------------------- -->
+  <section id="view-thu-model" aria-labelledby="h-try" hidden>
+    <div class="head">
+      <h2 id="h-try">Thử model</h2>
+      <p class="muted">So model các round trên cùng ảnh. Chạy trên CPU, 640 px.</p>
+    </div>
+    <form id="tryForm" novalidate>
+      <div id="uploadBox">
+        <div class="drop" id="drop">
+          <b>Kéo ảnh hoặc thư mục vào đây</b>
+          <div class="opts">
+            <label class="pick"><input type="file" id="tryFiles" class="sr-only" accept="image/jpeg,image/png" multiple>Chọn ảnh…</label>
+            <label class="pick"><input type="file" id="tryFolder" class="sr-only" webkitdirectory directory>Chọn thư mục…</label>
+          </div>
+          <p class="muted" id="pickInfo" aria-live="polite" style="font-size:13px;margin-top:8px">JPG hoặc PNG, tối đa 50 ảnh.</p>
+        </div>
+      </div>
+      <div class="opts" style="margin-top:12px;justify-content:center">
+        <button type="button" class="primary" id="trySampleRun">Chạy thử ảnh mẫu</button>
+        <label class="sr-only" for="trySample">Ảnh mẫu</label><select id="trySample" name="sample" autocomplete="off" style="width:auto"></select>
+        <button type="button" id="tryStop" hidden>Dừng</button>
+      </div>
+      <div id="testBox" hidden style="margin-top:12px;text-align:center">
+        <button type="button" class="primary" id="tryTestRun"></button>
+        <p class="muted" style="font-size:13px;margin-top:6px">Ảnh chưa dùng để train, lấy theo tên file. Chỉ hiện box model đoán, không có đáp án: nhiều box hơn chưa chắc đúng hơn.</p>
+      </div>
+      <details class="adv"><summary>Tuỳ chọn: model, round, ngưỡng</summary>
+        <div class="try card">
+          <fieldset><legend>Model</legend>
+            <div class="opts">
+              <label><input type="radio" name="model" value="main" checked> YOLO26n</label>
+              <label><input type="radio" name="model" value="aux"> RT-DETR-L</label>
+            </div>
+          </fieldset>
+          <fieldset><legend>Round</legend><div class="opts" id="tryRounds"></div></fieldset>
+          <div>
+            <label class="t" for="tryConf">Ngưỡng conf: <output id="confOut" for="tryConf">0,20</output></label>
+            <input type="range" id="tryConf" name="conf" min="0.05" max="0.9" step="0.05" value="0.2">
+          </div>
+        </div>
+      </details>
+      <p class="error" id="tryError" role="alert"></p>
+    </form>
+    <p id="tryProgress" class="muted" aria-live="polite" style="margin-top:12px"></p>
+    <div id="trySummary"></div>
+    <div class="grid" id="tryOut" style="margin-top:16px"><div class="empty">Kết quả hiện ở đây: trái là model lúc đầu (round 0), phải là model tốt nhất.</div></div>
+  </section>
+
+  <!-- 5 ---------------------------------------------------------------- -->
+  <section id="view-vong-lap" aria-labelledby="h-loop" hidden>
+    <div class="head">
+      <h2 id="h-loop">Chạy thử vòng lặp</h2>
+      <p class="muted">Phát lại lần chạy thật: số liệu thật, thời gian rút ngắn. Bấm thoải mái, không đụng tới dữ liệu.</p>
+    </div>
+    <div class="row">
+      <button type="button" class="primary" id="playStart">▶ Bắt đầu</button>
+      <button type="button" id="playReset">Làm lại</button>
+      <b id="playRound"></b>
+    </div>
+    <ol class="stages" id="playStages" aria-label="Sáu bước của một round"></ol>
+    <div id="playAsk" aria-live="polite"></div>
+    <div id="playTable"></div>
+  </section>
+
+  <!-- 6 ---------------------------------------------------------------- -->
+  <section id="view-du-lieu" aria-labelledby="h-data" hidden>
+    <div class="head">
+      <h2 id="h-data">Bộ dữ liệu</h2>
+      <p class="muted">Toàn bộ số liệu của bộ đang chọn. Đổi bộ bằng nút 2K / 10K ở góc trên.</p>
+    </div>
+    <div id="dataBody"><div class="empty">Đang đọc số liệu…</div></div>
+  </section>
+
+  <!-- 7 ---------------------------------------------------------------- -->
+  <section id="view-huong-phat-trien" aria-labelledby="h-road" hidden>
+    <div class="head">
+      <h2 id="h-road">Hướng phát triển</h2>
+      <p class="muted">Từ một lab chạy cho BDD100K thành nền tảng gán nhãn kiểu Roboflow: ai cũng tự đưa dữ liệu vào, chọn kiểu nhãn, train và dùng model.</p>
+    </div>
+    <div class="alert"><b>Đây là đề xuất để xin ý kiến, chưa code.</b> Màn này không chạy chức năng nào; chỉ phần ghi “Đã có” là đang chạy trong đồ án.</div>
+
+    <div class="card" style="margin-bottom:16px">
+      <h3>Luồng sản phẩm đề xuất</h3>
+      <ol class="stages flow">
+        <li class="human"><b>1. Tạo dự án</b>Chọn lớp, kiểu nhãn</li>
+        <li class="human"><b>2. Tải dữ liệu</b>Lọc trùng, tự chia tập</li>
+        <li class="done"><b>3. Gán nhãn tự động</b>Hai model đề xuất</li>
+        <li class="done"><b>4. Review + QC</b>Người sửa trên CVAT</li>
+        <li class="done"><b>5. Phiên bản dữ liệu</b>DVC + tag</li>
+        <li class="done"><b>6. Train + đánh giá</b>Kaggle hoặc GPU máy</li>
+        <li class="human"><b>7. Triển khai</b>API, tải model</li>
+        <li class="done"><b>8. Chọn ca khó</b>Quay lại bước 3</li>
+      </ol>
+      <p class="note muted">Xanh: đã có trong đồ án. Vàng: cần làm thêm.</p>
+    </div>
+
+    <div class="card" style="margin-bottom:16px">
+      <h3>So chức năng</h3>
+      <div class="scroll"><table class="left">
+        <thead><tr><th scope="col">Chức năng kiểu Roboflow</th><th scope="col">Hiện trạng</th><th scope="col">Đã có gì</th><th scope="col">Cần làm thêm</th></tr></thead>
+        <tbody>
+          <tr><td>Quản lý dự án, bộ dữ liệu</td><td><span class="tag estimate">Một phần</span></td><td>Chạy riêng bộ 2K và 10K</td><td>Tạo dự án trên web, nhiều người dùng, phân quyền</td></tr>
+          <tr><td>Tải dữ liệu, tự chia tập</td><td><span class="tag estimate">Một phần</span></td><td>Chia chống rò rỉ bằng script</td><td>Kéo thả trên web, đọc COCO, YOLO, VOC</td></tr>
+          <tr><td>Lớp và kiểu nhãn linh hoạt</td><td><span class="tag trial">Chưa</span></td><td>Cố định 6 lớp, khung chữ nhật</td><td>Thêm lớp; đa giác, phân vùng, khung xoay, keypoint</td></tr>
+          <tr><td>Gán nhãn tự động</td><td><span class="tag measured">Đã có</span></td><td>YOLO26n + RT-DETR-L</td><td>Model mở theo mô tả chữ cho lớp mới</td></tr>
+          <tr><td>Review, QC nhiều người</td><td><span class="tag measured">Đã có</span></td><td>CVAT, chia job, kiểm tra máy</td><td>Đưa màn hình sửa vào cùng web</td></tr>
+          <tr><td>Phiên bản và tăng cường dữ liệu</td><td><span class="tag estimate">Một phần</span></td><td>DVC, tag theo round</td><td>Chọn tiền xử lý, augmentation; xuất nhiều định dạng</td></tr>
+          <tr><td>Train và so sánh model</td><td><span class="tag measured">Đã có</span></td><td>Train theo round, chấm val và test</td><td>Chọn kiến trúc, tham số trên web; hàng đợi GPU</td></tr>
+          <tr><td>Triển khai model</td><td><span class="tag estimate">Một phần</span></td><td>Lưu model từng round, chạy thử trên web</td><td>API suy luận, khoá truy cập, theo dõi</td></tr>
+          <tr><td>Active learning tự chọn ảnh</td><td><span class="tag measured">Đã có</span></td><td>Hai model bất đồng + không chắc, có đối chứng</td><td>Đây là điểm nhấn: giữ và đo kỹ hơn</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+
+    <div class="card" style="margin-bottom:16px">
+      <h3>Màn tạo dự án (bản vẽ ý tưởng)</h3>
+      <p class="muted">Bấm chọn kiểu nhãn để xem khác nhau. Không lưu, không gửi gì.</p>
+      <div class="mock">
+        <div>
+          <label class="t" for="mockName">Tên dự án</label>
+          <input id="mockName" type="text" value="Giám sát giao thông" autocomplete="off">
+          <span class="t" id="mockClassLabel">Lớp</span>
+          <div class="chips" id="mockClasses"></div>
+          <div class="row" style="margin:8px 0"><input id="mockClass" type="text" aria-label="Tên lớp mới" placeholder="Thêm lớp, ví dụ xe máy" style="width:auto;flex:1"><button type="button" id="mockAdd">Thêm</button></div>
+          <span class="t" id="mockTypeLabel">Kiểu nhãn</span>
+          <div class="seg" role="group" aria-labelledby="mockTypeLabel" id="mockType">
+            <button type="button" data-t="box" aria-pressed="true">Khung</button>
+            <button type="button" data-t="poly" aria-pressed="false">Phân vùng</button>
+            <button type="button" data-t="rot" aria-pressed="false">Khung xoay</button>
+            <button type="button" data-t="kp" aria-pressed="false">Keypoint</button>
+          </div>
+        </div>
+        <figure>
+          <svg id="mockArt" viewBox="0 0 400 230" role="img" aria-label="Hình minh hoạ kiểu nhãn đang chọn"></svg>
+          <figcaption id="mockNote"></figcaption>
+        </figure>
+      </div>
+    </div>
+
+    <div class="grid g2">
+      <div class="card">
+        <h3>Lộ trình đề xuất</h3>
+        <ul class="plain">
+          <li><b>Giai đoạn 1:</b> web tải dữ liệu, tự chia tập, lớp tuỳ ý, vẫn dùng khung chữ nhật.</li>
+          <li><b>Giai đoạn 2:</b> thêm phân vùng và keypoint; train tương ứng.</li>
+          <li><b>Giai đoạn 3:</b> nhiều người dùng, hàng đợi GPU, API triển khai.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Câu hỏi xin ý kiến</h3>
+        <ul class="plain">
+          <li>Nên rộng như Roboflow hay chuyên sâu về active learning cho giao thông?</li>
+          <li>Kiểu nhãn nào đáng làm trước sau khung chữ nhật?</li>
+          <li>Cần đo thêm gì để chứng minh chọn ảnh khó giảm công gán?</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</main>
+
+<dialog id="zoom" aria-labelledby="zoomTitle">
+  <header><h3 id="zoomTitle"></h3><button type="button" id="zoomClose">Đóng</button></header>
+  <div id="zoomBody"></div>
+</dialog>
+<div id="tip" role="tooltip"></div>
+
+<script>
+"use strict";
+const $ = (s, el = document) => el.querySelector(s);
+const NF = new Intl.NumberFormat("vi-VN");
+const F = (d) => new Intl.NumberFormat("vi-VN", { minimumFractionDigits: d, maximumFractionDigits: d });
+const f4 = F(4), f3 = F(3), f2 = F(2);
+const pct = new Intl.NumberFormat("vi-VN", { style: "percent", maximumFractionDigits: 0 });
+const TIME = new Intl.DateTimeFormat("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" });
+const CLASS_VI = ["ô tô", "xe buýt", "xe tải", "biển báo", "đèn giao thông", "người đi bộ"];
+const CLASS_COLOR = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#6a4ce2"];
+const KINDS = {
+  unchanged: { name: "Giữ nguyên", color: "#8a939e", ink: "#1a1a1a" },
+  adjusted: { name: "Chỉnh khung", color: "#257de0", ink: "#fff" },
+  class_changed: { name: "Đổi lớp", color: "#f2a600", ink: "#1a1a1a" },
+  removed: { name: "Xoá", color: "#c9302c", ink: "#fff", dash: true },
+  added: { name: "Người thêm", color: "#0a7d1e", ink: "#fff" },
+};
+const STATUS = { done: "xong", running: "đang chạy", human: "chờ người", error: "lỗi", idle: "chờ lệnh", pending: "chưa tới" };
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const SVGNS = "http://www.w3.org/2000/svg";
+const DS = new URLSearchParams(location.search).get("ds");  // which dataset run is shown ("" = the default)
+const DSQ = DS ? `?ds=${encodeURIComponent(DS)}` : "";
+
+const DATA = {"list": [{"key": "2k", "label": "Bộ 2K", "simulated": false}, {"key": "10k", "label": "Bộ 10K", "simulated": true}], "runs": {"2k": {"summary": {"run": "run-2k", "simulated": false, "trial": false, "read_at": "2026-12-14T12:13:19", "state": {"round": 3, "stage": "finished", "stage_name": "Đã xong", "cvat": null, "running": false, "error": false, "action": {"kind": "success", "title": ""}}, "stages": [{"key": "prelabel", "name": "Máy gán nhãn", "status": "done"}, {"key": "cvat_import", "name": "Đưa vào CVAT", "status": "done"}, {"key": "review_qc", "name": "Review + QC", "status": "done"}, {"key": "export", "name": "Export (lead duyệt)", "status": "done"}, {"key": "release", "name": "Release dữ liệu", "status": "done"}, {"key": "kaggle", "name": "Train + chọn ảnh (Kaggle)", "status": "done"}], "stop": {"max_rounds": 8, "min_gain": 0.005, "patience": 1, "rounds_trained": 4, "streak": 1, "pool_left": 400, "budget": 100, "best_round": 2, "last_gain": {"round": 3, "gain": -0.005590321944570292}, "stopped": {"round": 3, "reason": "mAP50-95 (val) chững lại: chỉ tăng -0.0056 trong 1 round gần nhất (< 0.005)"}}, "rounds": [{"round": 0, "images": 500, "hard": null, "random": null, "accepted": 500, "returned": 0, "edits": {"unchanged": 1487, "adjusted": 2680, "class_changed": 208, "removed": 1756, "added": 4016}, "train_images": 500, "map": 0.18206277557480632, "map50": 0.34670238625666516, "aux_map": 0.29768136275976614, "gain": null, "tag": "al-round-00", "next_images": 100}, {"round": 1, "images": 100, "hard": 90, "random": 10, "accepted": 100, "returned": 0, "edits": {"unchanged": 1784, "adjusted": 59, "class_changed": 35, "removed": 680, "added": 42}, "train_images": 600, "map": 0.19414060469659314, "map50": 0.36326694884352867, "aux_map": 0.29256782652552177, "gain": 0.012077829121786815, "tag": "al-round-01", "next_images": 100}, {"round": 2, "images": 100, "hard": 90, "random": 10, "accepted": 100, "returned": 0, "edits": {"unchanged": 616, "adjusted": 627, "class_changed": 40, "removed": 989, "added": 362}, "train_images": 700, "map": 0.19956757267827546, "map50": 0.36841647779110737, "aux_map": 0.30507527174464816, "gain": 0.0054269679816823235, "tag": "al-round-02", "next_images": 100}, {"round": 3, "images": 100, "hard": 90, "random": 10, "accepted": 100, "returned": 0, "edits": {"unchanged": 990, "adjusted": 583, "class_changed": 13, "removed": 539, "added": 115}, "train_images": 800, "map": 0.19397725073370517, "map50": 0.36469138822905917, "aux_map": 0.2927181814600862, "gain": -0.005590321944570292, "tag": "al-round-03", "next_images": 100}], "per_class": {"before": 0, "after": 2, "rows": [{"name": "ô tô", "before": 0.3443338993270295, "after": 0.3460795010064053}, {"name": "xe buýt", "before": 0.19323029306755996, "after": 0.26660702727858854}, {"name": "xe tải", "before": 0.18108023732806586, "after": 0.187492053966231}, {"name": "biển báo", "before": 0.13892456198749747, "after": 0.15977243730796106}, {"name": "đèn giao thông", "before": 0.06656364695886755, "after": 0.07685071245339918}, {"name": "người đi bộ", "before": 0.16824401477981762, "after": 0.16060370405706761}]}, "final_test": {"run": "run_1", "mode": "final_test", "split": "test", "images": 500, "round": 2, "model": "yolo26n", "val_map50_95": 0.19956757267827546, "seconds": 32.2, "precision": 0.5128103936182865, "recall": 0.3589050678911005, "map50": 0.36579775114101626, "map50_95": 0.20057487710324956, "map_by_iou": {"0.50": null, "0.55": null, "0.60": null, "0.65": null, "0.70": null, "0.75": null, "0.80": null, "0.85": null, "0.90": null, "0.95": null}, "per_class": {"0": {"name": "car", "ap50": null, "ap50_95": 0.34057462187902116, "ap_by_iou": {}}, "1": {"name": "bus", "ap50": null, "ap50_95": 0.2500099528659604, "ap_by_iou": {}}, "2": {"name": "truck", "ap50": null, "ap50_95": 0.215854148432226, "ap_by_iou": {}}, "3": {"name": "traffic sign", "ap50": null, "ap50_95": 0.1427743548714205, "ap_by_iou": {}}, "4": {"name": "traffic light", "ap50": null, "ap50_95": 0.08913174642551329, "ap_by_iou": {}}, "5": {"name": "pedestrian", "ap50": null, "ap50_95": 0.16510443814535597, "ap_by_iou": {}}}}}, "dataset": {"run": "run-2k", "simulated": false, "label_source": "Người review và QC trong CVAT", "total": 2000, "labeled": 800, "classes": ["ô tô", "xe buýt", "xe tải", "biển báo", "đèn giao thông", "người đi bộ"], "splits": [{"key": "train_seed", "name": "Seed (train round 0)", "images": 500, "unlabeled": 0, "boxes": [4899, 66, 241, 1709, 1261, 647]}, {"key": "pool", "name": "Pool (chọn dần)", "images": 700, "unlabeled": 400, "boxes": [7374, 121, 248, 2455, 1828, 913]}, {"key": "val", "name": "Val", "images": 300, "unlabeled": 0, "boxes": [3141, 45, 143, 1028, 755, 388]}, {"key": "test", "name": "Test", "images": 500, "unlabeled": 0, "boxes": [5074, 80, 248, 1687, 1313, 656]}], "groups": {"count": 1999, "multi": 1, "max": 2, "phash": 4, "seed": 42}, "contexts": {"Thời điểm": [["daytime", 1065], ["night", 803], ["dawn/dusk", 128], ["undefined", 4]], "Thời tiết": [["clear", 1079], ["overcast", 265], ["undefined", 220], ["snowy", 147], ["partly cloudy", 143], ["rainy", 140], ["foggy", 6]], "Cảnh": [["city street", 1217], ["highway", 525], ["residential", 234], ["parking lot", 12], ["undefined", 8], ["tunnel", 4]]}, "releases": [{"round": 0, "source": "train_seed", "images": 500, "boxes": [4817, 61, 216, 1509, 1213, 575]}, {"round": 1, "source": "pool", "images": 100, "boxes": [865, 21, 26, 430, 429, 149]}, {"round": 2, "source": "pool", "images": 100, "boxes": [802, 15, 24, 340, 333, 131]}, {"round": 3, "source": "pool", "images": 100, "boxes": [961, 4, 28, 295, 305, 108]}], "training": [{"round": 0, "model": "YOLO26n", "train_images": 500, "epochs": 20, "precision": 0.5023400750914946, "recall": 0.346405995378878, "map50": 0.34670238625666516, "map50_95": 0.18206277557480632, "seconds": 216.17, "where": "local"}, {"round": 0, "model": "RT-DETR-L", "train_images": 500, "epochs": 20, "precision": 0.6624617308015149, "recall": 0.506868498239245, "map50": 0.5494575227853006, "map50_95": 0.29768136275976614, "seconds": 1023.53, "where": "local"}, {"round": 1, "model": "YOLO26n", "train_images": 600, "epochs": 10, "precision": 0.4940199861400836, "recall": 0.36807378808135655, "map50": 0.36326694884352867, "map50_95": 0.19414060469659314, "seconds": 162.86, "where": null}, {"round": 1, "model": "RT-DETR-L", "train_images": 600, "epochs": 10, "precision": 0.6142213650257405, "recall": 0.5268744275608134, "map50": 0.5501098755587249, "map50_95": 0.29256782652552177, "seconds": 526.09, "where": null}, {"round": 2, "model": "YOLO26n", "train_images": 700, "epochs": 10, "precision": 0.5056722996130913, "recall": 0.36069784641352737, "map50": 0.36841647779110737, "map50_95": 0.19956757267827546, "seconds": 210.39, "where": null}, {"round": 2, "model": "RT-DETR-L", "train_images": 700, "epochs": 10, "precision": 0.6444087571411241, "recall": 0.5506898293685413, "map50": 0.5618082852237264, "map50_95": 0.30507527174464816, "seconds": 560.86, "where": null}, {"round": 3, "model": "YOLO26n", "train_images": 800, "epochs": 10, "precision": 0.504360237398444, "recall": 0.38254487420142663, "map50": 0.36469138822905917, "map50_95": 0.19397725073370517, "seconds": 154.36, "where": "local"}, {"round": 3, "model": "RT-DETR-L", "train_images": 800, "epochs": 10, "precision": 0.636211557487326, "recall": 0.5171246586700421, "map50": 0.5507037790548169, "map50_95": 0.2927181814600862, "seconds": 801.69, "where": "local"}], "final_tests": [{"round": 2, "model": "yolo26n", "images": 500, "precision": 0.5128103936182865, "recall": 0.3589050678911005, "map50": 0.36579775114101626, "map50_95": 0.20057487710324956, "val_map50_95": 0.19956757267827546}], "test_compare": {"YOLO26n": {"baseline": {"precision": 0.48952255989763716, "recall": 0.3371813067094998, "map50": 0.3481891397400901, "map50_95": 0.1908336952161194, "per_class": [{"name": "ô tô", "ap": 0.3437080131614819}, {"name": "xe buýt", "ap": 0.23979138434573946}, {"name": "xe tải", "ap": 0.2040028798099355}, {"name": "biển báo", "ap": 0.12533451982283353}, {"name": "đèn giao thông", "ap": 0.07130419785440326}, {"name": "người đi bộ", "ap": 0.16086117630232274}]}, "final": {"precision": 0.5128103936182865, "recall": 0.3589050678911005, "map50": 0.36579775114101626, "map50_95": 0.20057487710324956, "per_class": [{"name": "ô tô", "ap": 0.34057462187902116}, {"name": "xe buýt", "ap": 0.2500099528659604}, {"name": "xe tải", "ap": 0.215854148432226}, {"name": "biển báo", "ap": 0.1427743548714205}, {"name": "đèn giao thông", "ap": 0.08913174642551329}, {"name": "người đi bộ", "ap": 0.16510443814535597}]}}, "RT-DETR-L": {"baseline": {"precision": 0.6400736225332961, "recall": 0.48527650518833704, "map50": 0.5261579853548864, "map50_95": 0.28991336908262627, "per_class": [{"name": "ô tô", "ap": 0.4239806170890425}, {"name": "xe buýt", "ap": 0.2846597322565463}, {"name": "xe tải", "ap": 0.32789080967689277}, {"name": "biển báo", "ap": 0.2707954865751864}, {"name": "đèn giao thông", "ap": 0.18171504835911964}, {"name": "người đi bộ", "ap": 0.2504385205389702}]}, "final": {"precision": 0.6608184293286393, "recall": 0.5146844959619449, "map50": 0.5531626273134612, "map50_95": 0.30624325372747235, "per_class": [{"name": "ô tô", "ap": 0.4272427045486912}, {"name": "xe buýt", "ap": 0.35733722517590355}, {"name": "xe tải", "ap": 0.30459879336493445}, {"name": "biển báo", "ap": 0.29395286514706587}, {"name": "đèn giao thông", "ap": 0.18979644373524768}, {"name": "người đi bộ", "ap": 0.2645314903929914}]}}}, "effort": {"split": "val", "images": 300, "conf": 0.25, "match_iou": 0.5, "tight_iou": 0.75, "models": {"yolo26n": {"0": {"keep": 4.49, "adjust": 2.966666666666667, "relabel": 0.26, "remove": 2.76, "add": 10.616666666666667, "actions": 16.60333333333333}, "1": {"keep": 4.3933333333333335, "adjust": 3.07, "relabel": 0.2866666666666667, "remove": 2.49, "add": 10.583333333333334, "actions": 16.43}, "2": {"keep": 4.556666666666667, "adjust": 2.9033333333333333, "relabel": 0.33, "remove": 2.3933333333333335, "add": 10.543333333333333, "actions": 16.17}, "3": {"keep": 4.666666666666667, "adjust": 2.96, "relabel": 0.3333333333333333, "remove": 2.77, "add": 10.373333333333333, "actions": 16.436666666666667}}, "rtdetr_l": {"0": {"keep": 7.15, "adjust": 5.98, "relabel": 0.6233333333333333, "remove": 18.486666666666668, "add": 4.58, "actions": 29.67}, "1": {"keep": 7.336666666666667, "adjust": 6.033333333333333, "relabel": 0.59, "remove": 22.6, "add": 4.373333333333333, "actions": 33.59666666666667}, "2": {"keep": 7.3966666666666665, "adjust": 5.926666666666667, "relabel": 0.49333333333333335, "remove": 16.36, "add": 4.516666666666667, "actions": 27.296666666666667}, "3": {"keep": 7.236666666666666, "adjust": 5.753333333333333, "relabel": 0.53, "remove": 13.586666666666666, "add": 4.8133333333333335, "actions": 24.68333333333333}}}}}}, "10k": {"summary": {"run": "run-10k", "simulated": true, "trial": false, "read_at": "2026-12-14T12:13:19", "state": {"round": 5, "stage": "finished", "stage_name": "Đã xong", "cvat": null, "running": false, "error": false, "action": {"kind": "success", "title": ""}}, "stages": [{"key": "prelabel", "name": "Máy gán nhãn", "status": "done"}, {"key": "cvat_import", "name": "Đưa vào CVAT", "status": "done"}, {"key": "review_qc", "name": "Review + QC", "status": "done"}, {"key": "export", "name": "Export (lead duyệt)", "status": "done"}, {"key": "release", "name": "Release dữ liệu", "status": "done"}, {"key": "kaggle", "name": "Train + chọn ảnh (Kaggle)", "status": "done"}], "stop": {"max_rounds": 6, "min_gain": 0.005, "patience": 2, "rounds_trained": 6, "streak": 0, "pool_left": 4700, "budget": 500, "best_round": 5, "last_gain": {"round": 5, "gain": 0.008136851837077519}, "stopped": {"round": 5, "reason": "Đã train đủ 6 round (stop.max_rounds = 6)"}}, "rounds": [{"round": 0, "images": 2000, "hard": null, "random": null, "accepted": 2000, "returned": 0, "edits": {"unchanged": 3641, "adjusted": 12855, "class_changed": 829, "removed": 7436, "added": 18927}, "train_images": 2000, "map": 0.21464154867567378, "map50": 0.3829975063050457, "aux_map": 0.3305332502789439, "gain": null, "tag": "al-round-00", "next_images": 500}, {"round": 1, "images": 500, "hard": 450, "random": 50, "accepted": 500, "returned": 0, "edits": {"unchanged": 706, "adjusted": 6044, "class_changed": 239, "removed": 5403, "added": 3470}, "train_images": 2500, "map": 0.22141395005572045, "map50": 0.40689922493089625, "aux_map": 0.3494834116759009, "gain": 0.006772401380046672, "tag": "al-round-01", "next_images": 500}, {"round": 2, "images": 500, "hard": 450, "random": 50, "accepted": 500, "returned": 0, "edits": {"unchanged": 730, "adjusted": 6333, "class_changed": 213, "removed": 5647, "added": 3161}, "train_images": 3000, "map": 0.24002180671358217, "map50": 0.43616275525909787, "aux_map": 0.3477826289118407, "gain": 0.018607856657861715, "tag": "al-round-02", "next_images": 500}, {"round": 3, "images": 500, "hard": 450, "random": 50, "accepted": 500, "returned": 0, "edits": {"unchanged": 839, "adjusted": 6419, "class_changed": 257, "removed": 6148, "added": 2872}, "train_images": 3500, "map": 0.2457492662927226, "map50": 0.44297653236741447, "aux_map": 0.35628682811466106, "gain": 0.00572745957914042, "tag": "al-round-03", "next_images": 500}, {"round": 4, "images": 500, "hard": 450, "random": 50, "accepted": 500, "returned": 0, "edits": {"unchanged": 945, "adjusted": 5896, "class_changed": 215, "removed": 4918, "added": 2750}, "train_images": 4000, "map": 0.2540025283950493, "map50": 0.45600988510099966, "aux_map": 0.36020221452599643, "gain": 0.008253262102326686, "tag": "al-round-04", "next_images": 500}, {"round": 5, "images": 500, "hard": 450, "random": 50, "accepted": 500, "returned": 0, "edits": {"unchanged": 1015, "adjusted": 5999, "class_changed": 219, "removed": 4802, "added": 3072}, "train_images": 4500, "map": 0.2621393802321268, "map50": 0.4720939950328507, "aux_map": 0.36205890717131467, "gain": 0.008136851837077519, "tag": "al-round-05", "next_images": null}], "per_class": {"before": 0, "after": 5, "rows": [{"name": "ô tô", "before": 0.34386217959646287, "after": 0.3835753773653396}, {"name": "xe buýt", "before": 0.3041245924143225, "after": 0.34224191029582884}, {"name": "xe tải", "before": 0.2207886212183699, "after": 0.29992383045163723}, {"name": "biển báo", "before": 0.15900179563704508, "after": 0.21627068067374858}, {"name": "đèn giao thông", "before": 0.07503667740128274, "after": 0.13028337656768216}, {"name": "người đi bộ", "before": 0.1850354257865596, "after": 0.20054110603852443}]}, "final_test": {"run": "run_1", "mode": "final_test", "split": "test", "images": 500, "round": 5, "model": "yolo26n", "val_map50_95": 0.2621393802321268, "seconds": 30.1, "precision": 0.6125687024599399, "recall": 0.4217691372757484, "map50": 0.4692846636939035, "map50_95": 0.26381335252004906, "map_by_iou": {"0.50": null, "0.55": null, "0.60": null, "0.65": null, "0.70": null, "0.75": null, "0.80": null, "0.85": null, "0.90": null, "0.95": null}, "per_class": {"0": {"name": "car", "ap50": null, "ap50_95": 0.3785472641229751, "ap_by_iou": {}}, "1": {"name": "bus", "ap50": null, "ap50_95": 0.37383116134411354, "ap_by_iou": {}}, "2": {"name": "truck", "ap50": null, "ap50_95": 0.2966716628217175, "ap_by_iou": {}}, "3": {"name": "traffic sign", "ap50": null, "ap50_95": 0.19590161585800805, "ap_by_iou": {}}, "4": {"name": "traffic light", "ap50": null, "ap50_95": 0.132566772516116, "ap_by_iou": {}}, "5": {"name": "pedestrian", "ap50": null, "ap50_95": 0.20536163845736405, "ap_by_iou": {}}}}}, "dataset": {"run": "run-10k", "simulated": true, "label_source": "Nhãn gốc BDD100K nạp vào CVAT (mô phỏng)", "total": 10000, "labeled": 4500, "classes": ["ô tô", "xe buýt", "xe tải", "biển báo", "đèn giao thông", "người đi bộ"], "splits": [{"key": "train_seed", "name": "Seed (train round 0)", "images": 2000, "unlabeled": 0, "boxes": [20146, 325, 878, 6850, 5492, 2581]}, {"key": "pool", "name": "Pool (chọn dần)", "images": 7200, "unlabeled": 4700, "boxes": [73854, 1223, 3021, 24573, 19047, 9448]}, {"key": "val", "name": "Val", "images": 300, "unlabeled": 0, "boxes": [3141, 45, 143, 1028, 755, 388]}, {"key": "test", "name": "Test", "images": 500, "unlabeled": 0, "boxes": [5074, 80, 248, 1687, 1313, 656]}], "groups": {"count": 9963, "multi": 14, "max": 17, "phash": 4, "seed": 42}, "contexts": {"Thời điểm": [["daytime", 5276], ["night", 3971], ["dawn/dusk", 737], ["undefined", 16]], "Thời tiết": [["clear", 5399], ["overcast", 1278], ["undefined", 1136], ["rainy", 737], ["partly cloudy", 717], ["snowy", 715], ["foggy", 18]], "Cảnh": [["city street", 6260], ["highway", 2454], ["residential", 1167], ["parking lot", 54], ["undefined", 44], ["tunnel", 17], ["gas stations", 4]]}, "releases": [{"round": 0, "source": "train_seed", "images": 2000, "boxes": [20140, 325, 878, 6848, 5480, 2581]}, {"round": 1, "source": "pool", "images": 500, "boxes": [4983, 77, 228, 2096, 2122, 953]}, {"round": 2, "source": "pool", "images": 500, "boxes": [4783, 114, 248, 2277, 2029, 986]}, {"round": 3, "source": "pool", "images": 500, "boxes": [4721, 133, 294, 2179, 1918, 1142]}, {"round": 4, "source": "pool", "images": 500, "boxes": [4979, 128, 303, 1866, 1599, 931]}, {"round": 5, "source": "pool", "images": 500, "boxes": [5135, 144, 273, 1978, 1560, 1215]}], "training": [{"round": 0, "model": "YOLO26n", "train_images": 2000, "epochs": 5, "precision": 0.4974084252351887, "recall": 0.38213357776736573, "map50": 0.3829975063050457, "map50_95": 0.21464154867567378, "seconds": 178.63, "where": "local"}, {"round": 0, "model": "RT-DETR-L", "train_images": 2000, "epochs": 5, "precision": 0.6536436318615749, "recall": 0.576416816944548, "map50": 0.5921857285249197, "map50_95": 0.3305332502789439, "seconds": 955.42, "where": "local"}, {"round": 1, "model": "YOLO26n", "train_images": 2500, "epochs": 5, "precision": 0.5402137699348984, "recall": 0.4031822589250235, "map50": 0.40689922493089625, "map50_95": 0.22141395005572045, "seconds": 218.33, "where": "local"}, {"round": 1, "model": "RT-DETR-L", "train_images": 2500, "epochs": 5, "precision": 0.6945142429485319, "recall": 0.5696646454989113, "map50": 0.6251093570281377, "map50_95": 0.3494834116759009, "seconds": 1309.52, "where": "local"}, {"round": 2, "model": "YOLO26n", "train_images": 3000, "epochs": 5, "precision": 0.5584712144716804, "recall": 0.4219808555957463, "map50": 0.43616275525909787, "map50_95": 0.24002180671358217, "seconds": 243.91, "where": "local"}, {"round": 2, "model": "RT-DETR-L", "train_images": 3000, "epochs": 5, "precision": 0.6536382800823187, "recall": 0.60473539707085, "map50": 0.6220527597124509, "map50_95": 0.3477826289118407, "seconds": 1520.45, "where": "local"}, {"round": 3, "model": "YOLO26n", "train_images": 3500, "epochs": 5, "precision": 0.5824424560387749, "recall": 0.42960713953822216, "map50": 0.44297653236741447, "map50_95": 0.2457492662927226, "seconds": 270.68, "where": "local"}, {"round": 3, "model": "RT-DETR-L", "train_images": 3500, "epochs": 5, "precision": 0.6822463181311408, "recall": 0.592069992167301, "map50": 0.6407374419572427, "map50_95": 0.35628682811466106, "seconds": 1815.88, "where": "local"}, {"round": 4, "model": "YOLO26n", "train_images": 4000, "epochs": 5, "precision": 0.6140604365588789, "recall": 0.41923174672604063, "map50": 0.45600988510099966, "map50_95": 0.2540025283950493, "seconds": 282.62, "where": "local"}, {"round": 4, "model": "RT-DETR-L", "train_images": 4000, "epochs": 5, "precision": 0.6871124462289879, "recall": 0.5923012109347021, "map50": 0.6356654781453862, "map50_95": 0.36020221452599643, "seconds": 2040.37, "where": "local"}, {"round": 5, "model": "YOLO26n", "train_images": 4500, "epochs": 5, "precision": 0.6164320954087902, "recall": 0.44265154359407105, "map50": 0.4720939950328507, "map50_95": 0.2621393802321268, "seconds": 333.32, "where": "local"}, {"round": 5, "model": "RT-DETR-L", "train_images": 4500, "epochs": 5, "precision": 0.6937829930391218, "recall": 0.6161823540706628, "map50": 0.645205703348382, "map50_95": 0.36205890717131467, "seconds": 2373.5, "where": "local"}], "final_tests": [{"round": 5, "model": "yolo26n", "images": 500, "precision": 0.6125687024599399, "recall": 0.4217691372757484, "map50": 0.4692846636939035, "map50_95": 0.26381335252004906, "val_map50_95": 0.2621393802321268}], "test_compare": {"YOLO26n": {"baseline": {"precision": 0.5491819903657377, "recall": 0.3554228963555908, "map50": 0.3835730353182603, "map50_95": 0.21955522122138804, "per_class": [{"name": "ô tô", "ap": 0.34214300960976163}, {"name": "xe buýt", "ap": 0.3162228363352477}, {"name": "xe tải", "ap": 0.25991504545696364}, {"name": "biển báo", "ap": 0.14254243846008657}, {"name": "đèn giao thông", "ap": 0.07569998865132506}, {"name": "người đi bộ", "ap": 0.18080800881494347}]}, "final": {"precision": 0.6125687024599399, "recall": 0.4217691372757484, "map50": 0.4692846636939035, "map50_95": 0.26381335252004906, "per_class": [{"name": "ô tô", "ap": 0.3785472641229751}, {"name": "xe buýt", "ap": 0.37383116134411354}, {"name": "xe tải", "ap": 0.2966716628217175}, {"name": "biển báo", "ap": 0.19590161585800805}, {"name": "đèn giao thông", "ap": 0.132566772516116}, {"name": "người đi bộ", "ap": 0.20536163845736405}]}}, "RT-DETR-L": {"baseline": {"precision": 0.6680473911424601, "recall": 0.5533419895673383, "map50": 0.5912204544913974, "map50_95": 0.3352405564112621, "per_class": [{"name": "ô tô", "ap": 0.44310607576587735}, {"name": "xe buýt", "ap": 0.42242116817673203}, {"name": "xe tải", "ap": 0.3865001445588415}, {"name": "biển báo", "ap": 0.30573484661585104}, {"name": "đèn giao thông", "ap": 0.1822388998027833}, {"name": "người đi bộ", "ap": 0.27144220354748805}]}, "final": {"precision": 0.6971942100852261, "recall": 0.5794153877740008, "map50": 0.6384124010500748, "map50_95": 0.3669389184107566, "per_class": [{"name": "ô tô", "ap": 0.45963039853392224}, {"name": "xe buýt", "ap": 0.43767259008472215}, {"name": "xe tải", "ap": 0.4313258720942854}, {"name": "biển báo", "ap": 0.34421698988550825}, {"name": "đèn giao thông", "ap": 0.23135757345187713}, {"name": "người đi bộ", "ap": 0.2974300864142246}]}}}, "effort": {"split": "val", "images": 300, "conf": 0.25, "match_iou": 0.5, "tight_iou": 0.75, "models": {"yolo26n": {"0": {"keep": 4.626666666666667, "adjust": 2.8733333333333335, "relabel": 0.24666666666666667, "remove": 2.6333333333333333, "add": 10.586666666666666, "actions": 16.34}, "1": {"keep": 4.873333333333333, "adjust": 3.183333333333333, "relabel": 0.24666666666666667, "remove": 2.64, "add": 10.03, "actions": 16.1}, "2": {"keep": 5.113333333333333, "adjust": 3.47, "relabel": 0.25333333333333335, "remove": 3.01, "add": 9.496666666666666, "actions": 16.23}, "3": {"keep": 5.21, "adjust": 3.4966666666666666, "relabel": 0.25333333333333335, "remove": 2.8633333333333333, "add": 9.373333333333333, "actions": 15.986666666666666}, "4": {"keep": 5.3966666666666665, "adjust": 3.6366666666666667, "relabel": 0.2633333333333333, "remove": 3.046666666666667, "add": 9.036666666666667, "actions": 15.983333333333334}, "5": {"keep": 5.51, "adjust": 3.7666666666666666, "relabel": 0.25, "remove": 3.24, "add": 8.806666666666667, "actions": 16.063333333333333}}, "rtdetr_l": {"0": {"keep": 7.483333333333333, "adjust": 5.886666666666667, "relabel": 0.7166666666666667, "remove": 17.903333333333332, "add": 4.246666666666667, "actions": 28.753333333333334}, "1": {"keep": 7.79, "adjust": 6.1066666666666665, "relabel": 0.63, "remove": 17.836666666666666, "add": 3.8066666666666666, "actions": 28.379999999999995}, "2": {"keep": 7.833333333333333, "adjust": 6.113333333333333, "relabel": 0.6366666666666667, "remove": 18.046666666666667, "add": 3.75, "actions": 28.546666666666667}, "3": {"keep": 7.836666666666667, "adjust": 6.23, "relabel": 0.6366666666666667, "remove": 19.703333333333333, "add": 3.63, "actions": 30.2}, "4": {"keep": 7.703333333333333, "adjust": 6.183333333333334, "relabel": 0.66, "remove": 18.08, "add": 3.7866666666666666, "actions": 28.709999999999997}, "5": {"keep": 7.886666666666667, "adjust": 6.293333333333333, "relabel": 0.55, "remove": 18.043333333333333, "add": 3.6033333333333335, "actions": 28.490000000000002}}}}}}}};
+async function api(path) {
+  const kind = path.split("?")[0].replace("/api/", "");
+  if (kind === "datasets") return DATA.list;
+  const run = DATA.runs[DS || DATA.list[0].key];
+  if (run && run[kind]) return run[kind];
+  throw new Error("Trang này chỉ có số liệu bộ dữ liệu.");
+}
+/* ---------- routing: #view?key=value keeps the screen, round and image in the URL ---------- */
+const VIEWS = ["du-lieu", "huong-phat-trien"];
+for (const v of ["tong-quan", "nguoi-sua", "ca-kho", "thu-model", "vong-lap"]) document.getElementById(`view-${v}`).hidden = true;
+function route() {
+  const [view, query] = location.hash.slice(1).split("?");
+  return { view: VIEWS.includes(view) ? view : "du-lieu", q: new URLSearchParams(query || "") };
+}
+function setRoute(view, params) {
+  const q = new URLSearchParams(params).toString();
+  history.replaceState(null, "", `#${view}${q ? "?" + q : ""}`);
+}
+const loaded = {};
+function show() {
+  const { view, q } = route();
+  for (const v of VIEWS) $(`#view-${v}`).hidden = v !== view;
+  document.querySelectorAll("nav a").forEach((a) => a.toggleAttribute("aria-current", a.getAttribute("href") === `#${view}`));
+  document.querySelectorAll("nav a[aria-current]").forEach((a) => a.setAttribute("aria-current", "page"));
+  getSummary().catch((e) => { $("#status").textContent = "Không đọc được trạng thái"; $("#status").title = e.message; });
+  if (view === "tong-quan") loadOverview();
+  if (view === "nguoi-sua") loadEdits(q.get("r"), q.get("img"));
+  if (view === "ca-kho") loadHard(q.get("r"), q.get("g"));
+  if (view === "thu-model" && !loaded.models) loadModels();
+  if (view === "vong-lap") loadReplay();
+  if (view === "du-lieu") loadData();
+}
+addEventListener("hashchange", show);
+$("#reload").addEventListener("click", () => { for (const k in loaded) delete loaded[k]; show(); });
+
+/* ---------- tooltip ---------- */
+const tip = $("#tip");
+function tipOn(evt, html) {
+  tip.innerHTML = html; tip.classList.add("on");
+  const x = Math.min(evt.clientX + 14, innerWidth - tip.offsetWidth - 8);
+  tip.style.left = `${x}px`; tip.style.top = `${evt.clientY + 14}px`;
+}
+const tipOff = () => tip.classList.remove("on");
+
+/* ---------- small SVG charts ---------- */
+const widthOf = (host) => Math.max(host.clientWidth || 620, 320);
+function svg(w, h, label) {
+  const el = document.createElementNS(SVGNS, "svg");
+  el.setAttribute("viewBox", `0 0 ${w} ${h}`); el.setAttribute("class", "chart");
+  el.setAttribute("role", "img"); el.setAttribute("aria-label", label);
+  return el;
+}
+function add(parent, tag, attrs, text) {
+  const el = document.createElementNS(SVGNS, tag);
+  for (const k in attrs) el.setAttribute(k, attrs[k]);
+  if (text != null) el.textContent = text;
+  parent.appendChild(el);
+  return el;
+}
+function niceMax(v) { const s = Math.pow(10, Math.floor(Math.log10(v || 1))); return Math.ceil(v / s * 2) / 2 * s; }
+function legend(items) {
+  return `<div class="legend">${items.map(([c, n]) => `<span><i style="background:${c}"></i>${esc(n)}</span>`).join("")}</div>`;
+}
+
+function lineChart(host, xs, series, { label, fmt, mark }) {
+  const W = widthOf(host), H = 280, L = 48, R = 48, T = 20, B = 32, PAD = 28;
+  const vals = series.flatMap((s) => s.values).filter((v) => v != null);
+  const ymax = niceMax(Math.max(...vals) * 1.15), step = (W - L - R - 2 * PAD) / Math.max(xs.length - 1, 1);
+  const X = (i) => L + PAD + (xs.length === 1 ? (W - L - R - 2 * PAD) / 2 : i * step), Y = (v) => T + (H - T - B) * (1 - v / ymax);
+  const el = svg(W, H, label), g = add(el, "g", { class: "grid" });
+  for (let i = 0; i <= 4; i++) {
+    const v = ymax * i / 4;
+    add(g, "line", { x1: L, x2: W - R, y1: Y(v), y2: Y(v) });
+    add(el, "text", { x: L - 6, y: Y(v) + 4, "text-anchor": "end" }, f2.format(v));
+  }
+  add(el, "line", { class: "axis", x1: L, x2: W - R, y1: H - B, y2: H - B });
+  xs.forEach((x, i) => add(el, "text", { x: X(i), y: H - B + 18, "text-anchor": "middle" }, `Round ${x}`));
+  if (mark != null) {
+    const i = xs.indexOf(mark);
+    if (i >= 0) {
+      add(el, "line", { x1: X(i), x2: X(i), y1: T, y2: H - B, stroke: "#9aa3ad", "stroke-dasharray": "4 4" });
+      add(el, "text", { x: X(i) - 6, y: T - 6, "text-anchor": "end" }, "round tốt nhất");
+    }
+  }
+  for (const s of series) {
+    const pts = s.values.map((v, i) => (v == null ? null : [X(i), Y(v)])).filter(Boolean);
+    add(el, "polyline", { points: pts.map((p) => p.join(",")).join(" "), fill: "none", stroke: s.color, "stroke-width": 2, "stroke-linejoin": "round" });
+    s.values.forEach((v, i) => {
+      if (v == null) return;
+      add(el, "circle", { cx: X(i), cy: Y(v), r: 4.5, fill: s.color, stroke: "#fff", "stroke-width": 2 });
+      if (s.labels) add(el, "text", { class: "lbl", x: X(i), y: Y(v) - 10, "text-anchor": "middle" }, fmt(v));
+    });
+  }
+  xs.forEach((x, i) => {
+    const hw = xs.length === 1 ? 80 : step;
+    const hit = add(el, "rect", { x: X(i) - hw / 2, y: T, width: hw, height: H - T - B, fill: "transparent" });
+    hit.addEventListener("pointermove", (e) => tipOn(e, `<b>Round ${x}</b><br>${series.map((s) => `${esc(s.name)}: ${s.values[i] == null ? "—" : fmt(s.values[i])}`).join("<br>")}`));
+    hit.addEventListener("pointerleave", tipOff);
+  });
+  host.innerHTML = legend(series.map((s) => [s.color, s.name]));
+  host.appendChild(el);
+}
+
+function hbars(host, rows, series, { label, fmt }) {
+  const W = widthOf(host), rowH = 18 * series.length + 14, L = 120, R = 56, T = 4, H = T + rows.length * rowH + 4;
+  const xmax = niceMax(Math.max(...rows.flatMap((r) => series.map((s) => r[s.key]))) * 1.05);
+  const el = svg(W, H, label);
+  rows.forEach((r, i) => {
+    const y0 = T + i * rowH;
+    add(el, "text", { x: L - 8, y: y0 + rowH / 2 + 2, "text-anchor": "end", class: "lbl" }, r.name);
+    series.forEach((s, j) => {
+      const y = y0 + 6 + j * 18, w = (W - L - R) * r[s.key] / xmax;
+      const bar = add(el, "rect", { x: L, y, width: Math.max(w, 1), height: 15, rx: 4, fill: s.color });
+      add(el, "text", { x: L + w + 5, y: y + 12 }, fmt(r[s.key]));
+      bar.addEventListener("pointermove", (e) => tipOn(e, `<b>${esc(r.name)}</b><br>${esc(s.name)}: ${fmt(r[s.key])}`));
+      bar.addEventListener("pointerleave", tipOff);
+    });
+  });
+  host.innerHTML = legend(series.map((s) => [s.color, s.name]));
+  host.appendChild(el);
+}
+
+function shareBars(host, rows) {
+  const W = widthOf(host), rowH = 30, L = 70, R = 10, H = rows.length * rowH + 6, keys = Object.keys(KINDS);
+  const el = svg(W, H, "Tỉ lệ box giữ nguyên, chỉnh, đổi lớp, xoá và người thêm ở mỗi round");
+  rows.forEach((r, i) => {
+    const total = keys.reduce((a, k) => a + (r.edits[k] || 0), 0) || 1;
+    let x = L;
+    const y = 3 + i * rowH;
+    add(el, "text", { x: L - 8, y: y + 17, "text-anchor": "end", class: "lbl" }, `Round ${r.round}`);
+    for (const k of keys) {
+      const w = (W - L - R) * (r.edits[k] || 0) / total;
+      if (w <= 0) continue;
+      const seg = add(el, "rect", { x, y, width: Math.max(w - 2, 0.5), height: 22, fill: KINDS[k].color });
+      if (w > 36) add(el, "text", { x: x + w / 2 - 1, y: y + 15, "text-anchor": "middle", fill: KINDS[k].ink, style: `fill:${KINDS[k].ink}` }, pct.format((r.edits[k] || 0) / total));
+      seg.addEventListener("pointermove", (e) => tipOn(e, `<b>Round ${r.round}</b><br>${KINDS[k].name}: ${NF.format(r.edits[k] || 0)} box (${pct.format((r.edits[k] || 0) / total)})`));
+      seg.addEventListener("pointerleave", tipOff);
+      x += w;
+    }
+  });
+  host.innerHTML = legend(keys.map((k) => [KINDS[k].color, KINDS[k].name]));
+  host.appendChild(el);
+}
+
+function scatter(host, points) {
+  const W = widthOf(host), H = 340, L = 48, R = 16, T = 12, B = 40;
+  const dx = points.map((p) => p.d), uy = points.map((p) => p.u);
+  const [x0, x1] = [Math.min(...dx), Math.max(...dx)], [y0, y1] = [Math.min(...uy), Math.max(...uy)];
+  const X = (v) => L + (W - L - R) * (v - x0) / ((x1 - x0) || 1), Y = (v) => T + (H - T - B) * (1 - (v - y0) / ((y1 - y0) || 1));
+  const picked = points.filter((p) => p.sel).length;
+  const el = svg(W, H, `${picked} ảnh được chọn nằm ở góc trên bên phải: hai model bất đồng và không chắc nhiều nhất`);
+  const g = add(el, "g", { class: "grid" });
+  for (let i = 0; i <= 4; i++) {
+    const vx = x0 + (x1 - x0) * i / 4, vy = y0 + (y1 - y0) * i / 4;
+    add(g, "line", { x1: L, x2: W - R, y1: Y(vy), y2: Y(vy) });
+    add(el, "text", { x: L - 6, y: Y(vy) + 4, "text-anchor": "end" }, f2.format(vy));
+    add(el, "text", { x: X(vx), y: H - B + 16, "text-anchor": "middle" }, f2.format(vx));
+  }
+  add(el, "text", { x: (L + W - R) / 2, y: H - 4, "text-anchor": "middle" }, "hai model bất đồng →");
+  add(el, "text", { x: 12, y: (T + H - B) / 2, transform: `rotate(-90 12 ${(T + H - B) / 2})`, "text-anchor": "middle" }, "model không chắc →");
+  for (const p of [...points.filter((p) => !p.sel), ...points.filter((p) => p.sel)]) {
+    const c = add(el, "circle", { cx: X(p.d), cy: Y(p.u), r: p.sel ? 5 : 4, fill: p.sel ? "#257de0" : "#c3cad3", stroke: "#fff", "stroke-width": 1.5 });
+    c.addEventListener("pointermove", (e) => tipOn(e, `<b>${esc(p.id)}</b><br>bất đồng ${f3.format(p.d)} · không chắc ${f3.format(p.u)}<br>${p.sel ? "được chọn" : "không chọn"}`));
+    c.addEventListener("pointerleave", tipOff);
+  }
+  host.innerHTML = legend([["#257de0", `Được chọn (${NF.format(picked)})`], ["#c3cad3", `Không chọn (${NF.format(points.length - picked)})`]]);
+  host.appendChild(el);
+}
+
+/* ---------- image + boxes ---------- */
+function shot(src, w, h, boxes, alt, labels = true) {
+  const fig = document.createElement("div");
+  fig.className = "shot";
+  const img = new Image(w, h);
+  img.src = src; img.alt = alt; img.loading = "lazy"; img.decoding = "async";
+  fig.appendChild(img);
+  const s = document.createElementNS(SVGNS, "svg");
+  s.setAttribute("viewBox", `0 0 ${w} ${h}`); s.setAttribute("aria-hidden", "true");
+  const fs = Math.max(11, h / 42);
+  for (const b of boxes) {
+    const r = add(s, "rect", { class: `b${b.dash ? " dash" : ""}`, x: b.x, y: b.y, width: b.w, height: b.h, stroke: b.color });
+    if (b.text) add(r, "title", {}, b.text);
+    if (b.text && labels) {
+      const tw = b.text.length * fs * 0.56 + 6, ty = b.y - fs - 2 > 0 ? b.y - fs - 2 : b.y + b.h;
+      add(s, "rect", { x: b.x, y: ty, width: tw, height: fs + 2, fill: b.color });
+      add(s, "text", { x: b.x + 3, y: ty + fs - 1, "font-size": fs, fill: b.ink || "#fff", "font-family": "Segoe UI, sans-serif" }, b.text);
+    }
+  }
+  fig.appendChild(s);
+  return fig;
+}
+const clsName = (c) => CLASS_VI[c] ?? `lớp ${c}`;
+
+/* ---------- 1. overview ---------- */
+let summary = null;
+async function getSummary() { if (!loaded.summary) { summary = await api("/api/summary"); loaded.summary = true; renderHeader(); } return summary; }
+function renderHeader() {
+  const s = summary, st = s.state;
+  $("#source").className = `tag ${s.trial || s.simulated ? "trial" : "measured"}`;
+  $("#source").textContent = s.trial ? "Bản chạy thử" : s.simulated ? "Mô phỏng" : "Đo thực tế";
+  if (s.simulated) applySimulated();
+  $("#source").title = s.trial ? "Thư mục đang xem là bản chạy thử nhỏ, không phải số chính thức" : `Số đo trên bản chạy thật (${s.run})`;
+  const cv = st.cvat ? ` · ${NF.format(st.cvat.accepted)}/${NF.format(st.cvat.total)} ảnh QC xong` : "";
+  $("#status").textContent = `Round ${st.round}: ${st.stage_name}${cv}`;
+  $("#status").className = `tag ${st.error ? "estimate" : ""}`;
+  $("#sub").textContent = `G05 · A-042 · cập nhật ${TIME.format(new Date(s.read_at))}`;
+}
+function applySimulated() {
+  KINDS.added.name = "Máy sót"; KINDS.removed.name = "Máy vẽ thừa";
+  const link = $('nav a[href="#nguoi-sua"]');  // absent on the data-only page
+  if (link) link.textContent = "2. Nháp so với nhãn gốc";
+  $("#h-edits").textContent = "Nháp máy so với nhãn gốc";
+  $("#editShare").previousElementSibling.textContent = "Box nháp của máy so với nhãn gốc";
+  $("#view-tong-quan .head p").textContent = "Máy gán nhãn → nạp nhãn gốc → train → chọn ảnh khó → lặp lại. Điểm chấm trên tập val 300 ảnh.";
+  $("#h-edits").nextElementSibling.textContent = "Bộ mô phỏng: nhãn máy đề xuất so với nhãn gốc BDD100K (không có người sửa).";
+}
+async function loadOverview() {
+  if (loaded.overview) return;
+  try { await getSummary(); } catch (e) { $("#kpis").innerHTML = `<p class="error">${esc(e.message)}</p>`; return; }
+  loaded.overview = true;
+  const s = summary, st = s.stop, trained = s.rounds.filter((r) => r.map != null);
+  const first = trained[0], best = trained.find((r) => r.round === st.best_round) || trained[trained.length - 1];
+  const people = s.rounds.reduce((a, r) => a + (r.edits ? r.accepted || 0 : 0), 0);
+  const k = [];
+  if (best) {
+    const gain = best.map - first.map;
+    k.push([`mAP50-95 · round ${best.round}`, f4.format(best.map), `<small class="${gain >= 0 ? "up" : "down"}">${gain >= 0 ? "▲ +" : "▼ −"}${f4.format(Math.abs(gain))} so với round 0</small>`]);
+  }
+  k.push([s.simulated ? "Ảnh đã nạp nhãn gốc" : "Ảnh người đã duyệt", NF.format(people), `<small class="muted">${NF.format(s.rounds.filter((r) => r.edits).length)} round</small>`]);
+  k.push(["Round đã train", `${NF.format(st.rounds_trained)} / ${NF.format(st.max_rounds)}`, `<small class="muted">dừng sớm nếu mAP chững</small>`]);
+  k.push(s.final_test
+    ? ["mAP50-95 · test", f4.format(s.final_test.map50_95), `<small class="muted">round ${esc(s.final_test.round)}, chấm một lần</small>`]
+    : ["mAP50-95 · test", "chưa chấm", `<small class="muted">chấm một lần khi dừng</small>`]);
+  $("#kpis").innerHTML = k.map(([a, b, c]) => `<div class="card kpi"><span>${a}</span><b>${b}</b>${c}</div>`).join("");
+
+  if (best && first && best.round !== first.round) $("#takeOverview").innerHTML = `Model tốt nhất (round ${best.round}) hơn model đầu <em>${pct.format((best.map - first.map) / first.map)}</em> (mAP ${f3.format(first.map)} → ${f3.format(best.map)}).`;
+  $("#loopTitle").textContent = `Vòng lặp: round ${s.state.round}`;
+  $("#stages").innerHTML = s.stages.map((g) => {
+    let extra = STATUS[g.status];
+    if (g.key === "review_qc" && g.status === "human" && s.state.cvat) extra += ` · ${NF.format(s.state.cvat.accepted)}/${NF.format(s.state.cvat.total)} ảnh`;
+    return `<li class="${g.status}"><b>${esc(g.name)}</b>${esc(extra)}</li>`;
+  }).join("");
+  const a = s.state.action;
+  $("#action").innerHTML = a.kind === "success" || a.kind === "error"
+    ? `<div class="alert ${a.kind === "success" ? "ok" : "err"}" role="status"><b>${esc(a.title)}.</b></div>` : "";
+  const lg = st.last_gain;
+  $("#stopRule").innerHTML = `<p class="note"><b>Dừng khi</b> mAP tăng &lt; ${f3.format(st.min_gain)}, đủ ${NF.format(st.max_rounds)} round hoặc hết pool.
+    ${st.stopped ? `<b>Đã dừng sau round ${esc(st.stopped.round)}.</b>` : lg ? `Round ${lg.round}: <b class="num">${lg.gain >= 0 ? "+" : "−"}${f4.format(Math.abs(lg.gain))}</b> → ${lg.gain >= st.min_gain ? "chạy tiếp" : "dừng"}.` : ""}</p>`;
+
+  if (trained.length) {
+    lineChart($("#mapChart"), trained.map((r) => r.round), [
+      { name: "YOLO26n (model nộp)", color: "#257de0", values: trained.map((r) => r.map), labels: true },
+      { name: "RT-DETR-L (model phụ)", color: "#f47230", values: trained.map((r) => r.aux_map) },
+    ], { label: `mAP50-95 của YOLO26n tăng từ ${f3.format(first.map)} ở round 0 lên ${f3.format(best.map)} ở round ${best.round}`, fmt: (v) => f4.format(v), mark: best.round });
+  } else $("#mapChart").innerHTML = `<div class="empty">Chưa có round nào train xong.</div>`;
+  const pc = s.per_class;
+  if (pc && pc.rows.length) {
+    $("#classTitle").textContent = `AP50-95 từng lớp: round ${pc.before} so với round ${pc.after}`;
+    hbars($("#classChart"), pc.rows, [
+      { key: "before", name: `Round ${pc.before}`, color: "#9fc4ef" },
+      { key: "after", name: `Round ${pc.after}`, color: "#1b64be" },
+    ], { label: `AP50-95 từng lớp ở round ${pc.before} và round ${pc.after}`, fmt: (v) => f3.format(v) });
+  } else $("#classChart").innerHTML = `<div class="empty">Chưa có số liệu từng lớp.</div>`;
+
+  const dash = "—", n = (v) => (v == null ? dash : NF.format(v));
+  $("#roundTable").innerHTML = `<table><thead><tr><th scope="col">Round</th><th scope="col">Nguồn ảnh</th><th scope="col">Ảnh</th><th scope="col">QC chấp nhận</th><th scope="col">QC trả lại (lần)</th><th scope="col">Ảnh train</th><th scope="col">mAP50-95 (val)</th><th scope="col">Tăng</th><th scope="col">RT-DETR-L</th></tr></thead><tbody>${
+    s.rounds.map((r) => `<tr><td>Round ${r.round}${r.round === st.best_round ? " · tốt nhất" : ""}</td><td>${r.round === 0 ? "tập seed" : r.hard != null ? `${n(r.hard)} khó + ${n(r.random)} ngẫu nhiên` : dash}</td><td>${n(r.images)}</td><td>${n(r.accepted)}</td><td>${n(r.returned)}</td><td>${n(r.train_images)}</td><td>${r.map == null ? dash : f4.format(r.map)}</td><td>${r.gain == null ? dash : (r.gain >= 0 ? "+" : "−") + f4.format(Math.abs(r.gain))}</td><td>${r.aux_map == null ? dash : f4.format(r.aux_map)}</td></tr>`).join("")
+  }</tbody></table>`;
+}
+
+/* ---------- 5. replay the loop: the recorded numbers of the real run, one step at a time ---------- */
+const PLAY_STEPS = ["Máy gán nhãn", "Đưa vào CVAT", "Người review + QC", "Export nhãn", "Đóng gói dữ liệu", "Train + chọn ảnh"];
+let playToken = 0, playReady = false;
+async function loadReplay() {
+  if (playReady) return;
+  try { await getSummary(); } catch (e) { $("#playAsk").innerHTML = `<p class="error">${esc(e.message)}</p>`; return; }
+  playReady = true; resetReplay();
+}
+const playRounds = () => summary.rounds.filter((r) => r.edits && r.map != null);
+function playSteps(texts, at, human) {
+  $("#playStages").innerHTML = PLAY_STEPS.map((name, i) => {
+    const cls = i < at ? "done" : i === at ? (human ? "human" : "running") : "";
+    return `<li class="${cls}"><b>${i + 1}. ${name}</b>${texts[i] || (i === at ? "đang chạy…" : "chưa tới")}</li>`;
+  }).join("");
+}
+function playRows(done) {
+  $("#playTable").innerHTML = !done.length ? "" : `<div class="card" style="margin-top:12px"><h3>Kết quả từng round</h3><div class="scroll"><table><thead><tr><th scope="col">Round</th><th scope="col">Ảnh người duyệt</th><th scope="col">Box người sửa</th><th scope="col">mAP50-95 (val)</th><th scope="col">Tăng</th></tr></thead><tbody>${done.map((r) => {
+    const e = r.edits;
+    return `<tr><td>Round ${r.round}</td><td>${NF.format(r.accepted)}</td><td>${NF.format(e.adjusted + e.class_changed + e.removed + e.added)}</td><td>${f4.format(r.map)}</td><td>${r.gain == null ? "—" : (r.gain >= 0 ? "+" : "−") + f4.format(Math.abs(r.gain))}</td></tr>`;
+  }).join("")}</tbody></table></div></div>`;
+}
+function resetReplay() {
+  playToken += 1;
+  $("#playStart").hidden = false; $("#playRound").textContent = ""; $("#playAsk").innerHTML = "";
+  playSteps([], -1); playRows([]);
+}
+/* a panel with one button; resolves when the visitor presses it */
+const ask = (kind, html, button) => new Promise((ok) => {
+  $("#playAsk").innerHTML = `<div class="alert ${kind}">${html}<p style="margin-top:8px"><button type="button" class="primary">${button}</button></p></div>`;
+  $("#playAsk button").addEventListener("click", () => { $("#playAsk").innerHTML = ""; ok(); });
+});
+async function replay() {
+  const token = ++playToken, rounds = playRounds(), st = summary.stop, done = [];
+  const wait = () => new Promise((ok) => setTimeout(ok, 900));
+  $("#playStart").hidden = true;
+  if (!rounds.length) { $("#playAsk").innerHTML = `<div class="empty">Chưa có round nào chạy xong.</div>`; return; }
+  for (const [i, r] of rounds.entries()) {
+    const e = r.edits, n = r.round, t = [], next = rounds[i + 1];
+    const draft = e.unchanged + e.adjusted + e.class_changed + e.removed, final = draft - e.removed + e.added;
+    $("#playRound").textContent = `Round ${n}${n === 0 ? " · tập seed" : ` · ${NF.format(r.hard)} ảnh khó + ${NF.format(r.random)} ngẫu nhiên`}`;
+    const auto = async (step, text) => { playSteps(t, step); await wait(); t[step] = text; return token === playToken; };
+    if (!await auto(0, `${NF.format(draft)} box trên ${NF.format(r.images)} ảnh`)) return;
+    if (!await auto(1, `${NF.format(r.images)} ảnh chờ người`)) return;
+    playSteps(t, 2, true);
+    await ask("", `<b>Máy dừng lại chờ người.</b> Người xem từng ảnh: giữ, sửa, xoá hoặc vẽ thêm box. <a href="#nguoi-sua?r=${n}">Xem ảnh đã sửa của round này</a>.`, "Tôi là người duyệt: xong");
+    if (token !== playToken) return;
+    t[2] = `giữ ${NF.format(e.unchanged)}, sửa ${NF.format(e.adjusted + e.class_changed)}, xoá ${NF.format(e.removed)}, thêm ${NF.format(e.added)}`;
+    if (!await auto(3, `${NF.format(final)} box sau QC`)) return;
+    if (!await auto(4, `phiên bản ${esc(r.tag || "—")}`)) return;
+    if (!await auto(5, `${NF.format(r.train_images)} ảnh → mAP ${f4.format(r.map)}`)) return;
+    playSteps(t, 6); done.push(r); playRows(done);
+    const gain = r.gain == null ? "" : `mAP ${r.gain >= 0 ? "tăng" : "giảm"} <b class="num">${f4.format(Math.abs(r.gain))}</b>`;
+    if (next) {
+      await ask("ok", `<b>Round ${n} xong.</b> ${gain ? `${gain}, đạt ngưỡng ${f3.format(st.min_gain)}. ` : ""}Model chọn ${NF.format(next.hard + next.random)} ảnh cho round sau. <a href="#ca-kho?r=${next.round}">Xem ảnh được chọn</a>.`, `Chạy round ${next.round}`);
+      if (token !== playToken) return;
+    } else if (st.stopped) {
+      const test = summary.final_test;
+      await ask("", `<b>Luật dừng kích hoạt.</b> ${gain || `Đã xong round ${n}`} (ngưỡng ${f3.format(st.min_gain)}). Model tốt nhất: round ${st.best_round}.`, test ? "Chấm tập test (một lần)" : "Kết thúc");
+      if (token !== playToken) return;
+      $("#playAsk").innerHTML = `<div class="alert ok">${test ? `<b>Test (${NF.format(test.images)} ảnh): mAP50-95 = ${f4.format(test.map50_95)}</b>, model round ${esc(test.round)}. ` : ""}<a href="#thu-model">Thử model này với ảnh của bạn →</a></div>`;
+    } else $("#playAsk").innerHTML = `<div class="alert ok"><b>Đã tới round mới nhất.</b></div>`;
+  }
+}
+$("#playStart").addEventListener("click", replay);
+$("#playReset").addEventListener("click", resetReplay);
+$("#reload").addEventListener("click", () => { playReady = false; });
+
+/* ---------- 2. what people changed ---------- */
+let edits = null;
+async function loadEdits(r, img) {
+  try {
+    if (!edits || (r != null && Number(r) !== edits.round)) edits = await api(`/api/edits${r != null ? `?round=${encodeURIComponent(r)}` : ""}`);
+    await getSummary();
+  } catch (e) { $("#editView").innerHTML = `<p class="error">${esc(e.message)}</p>`; return; }
+  if (!edits.rounds.length) { $("#editView").innerHTML = `<div class="empty">Chưa có round nào export nhãn sau QC.</div>`; return; }
+  if (!loaded.share) {
+    loaded.share = true;
+    shareBars($("#editShare"), summary.rounds.filter((x) => x.edits));
+  }
+  const chosenEdits = summary.rounds.find((x) => x.round === edits.round)?.edits;
+  if (chosenEdits) {
+    const drafts = chosenEdits.unchanged + chosenEdits.adjusted + chosenEdits.class_changed + chosenEdits.removed;
+    $("#takeEdits").innerHTML = `Round ${edits.round}: máy đề xuất ${NF.format(drafts)} box, ${summary.simulated ? "chỉ khớp sát nhãn gốc" : "người chỉ giữ nguyên"} <em>${pct.format(chosenEdits.unchanged / (drafts || 1))}</em>.`;
+  }
+  $("#editRounds").innerHTML = edits.rounds.map((n) => `<button type="button" data-r="${n}" aria-pressed="${n === edits.round}">Round ${n}</button>`).join("");
+  const touched = edits.images.filter((i) => i.touched).length;
+  $("#editInfo").textContent = `${NF.format(touched)}/${NF.format(edits.images.length)} ảnh có sửa`;
+  const current = img && edits.images.some((i) => i.id === img) ? img : edits.images[0]?.id;
+  $("#editList").innerHTML = edits.images.map((i) => `<button type="button" role="listitem" data-img="${esc(i.id)}" aria-current="${i.id === current}"><span translate="no">${esc(i.id)}</span><span class="muted num">${NF.format(i.touched)} sửa</span></button>`).join("");
+  if (current) showEdit(edits.round, current);
+}
+$("#editRounds").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-r]");
+  if (b) { setRoute("nguoi-sua", { r: b.dataset.r }); loadEdits(b.dataset.r); }
+});
+$("#editList").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-img]");
+  if (!b) return;
+  document.querySelectorAll("#editList button[aria-current=true]").forEach((x) => x.setAttribute("aria-current", "false"));
+  b.setAttribute("aria-current", "true");
+  setRoute("nguoi-sua", { r: edits.round, img: b.dataset.img });
+  showEdit(edits.round, b.dataset.img);
+});
+$("#editLabels").addEventListener("change", () => { const b = $("#editList button[aria-current=true]"); if (b) showEdit(edits.round, b.dataset.img); });
+async function showEdit(n, id) {
+  const view = $("#editView");
+  view.setAttribute("aria-busy", "true");
+  let d;
+  try { d = await api(`/api/edit?round=${n}&image=${encodeURIComponent(id)}`); }
+  catch (e) { view.innerHTML = `<p class="error">${esc(e.message)}</p>`; return; }
+  const boxes = (list) => list.map((b) => ({ ...b, color: KINDS[b.kind].color, ink: KINDS[b.kind].ink, dash: KINDS[b.kind].dash, text: b.kind === "unchanged" ? null : `${KINDS[b.kind].name.toLowerCase()}: ${clsName(b.cls)}` }));
+  const c = d.counts, src = `/img/${encodeURIComponent(id)}${DSQ}`;
+  view.innerHTML = `<div class="pair"></div><div class="chips">${Object.entries(KINDS).map(([k, v]) => `<span class="chip"><i style="background:${v.color}${v.dash ? ";background:repeating-linear-gradient(90deg," + v.color + " 0 4px,transparent 4px 7px)" : ""}"></i>${v.name} <b class="num">${NF.format(c[k])}</b></span>`).join("")}</div>`;
+  const pair = $(".pair", view);
+  for (const [title, list, alt] of [
+    [`Máy đề xuất · ${NF.format(d.draft.length)} box`, d.draft, `Nhãn máy đề xuất: ${c.removed} box bị người xoá, ${c.adjusted} box được chỉnh`],
+    [`${summary.simulated ? "Nhãn gốc" : "Sau QC"} · ${NF.format(d.final.length)} box`, d.final, `Nhãn sau QC: ${c.added} box người thêm, ${c.class_changed} box đổi lớp`],
+  ]) {
+    const fig = document.createElement("figure");
+    fig.appendChild(shot(src, d.w, d.h, boxes(list), alt, $("#editLabels").checked));
+    fig.insertAdjacentHTML("beforeend", `<figcaption><b>${title}</b></figcaption>`);
+    pair.appendChild(fig);
+  }
+  view.removeAttribute("aria-busy");
+}
+
+/* ---------- 3. hard cases ---------- */
+let hard = null;
+async function loadHard(r, g) {
+  try {
+    if (!hard || (r != null && Number(r) !== hard.round)) hard = await api(`/api/hard${r != null ? `?round=${encodeURIComponent(r)}` : ""}`);
+  } catch (e) { $("#hardKpis").innerHTML = `<p class="error">${esc(e.message)}</p>`; return; }
+  if (!hard.rounds.length) { $("#hardKpis").innerHTML = `<div class="empty">Chưa có round nào chọn ảnh khó (cần train xong round 0).</div>`; return; }
+  $("#hardRounds").innerHTML = hard.rounds.map((n) => `<button type="button" data-r="${n}" aria-pressed="${n === hard.round}">Round ${n}</button>`).join("");
+  $("#hardBy").textContent = `model round ${hard.round - 1} chấm`;
+  $("#hardKpis").innerHTML = [
+    ["Ảnh pool đã chấm", NF.format(hard.candidates)],
+    ["Ảnh khó", NF.format(hard.hard_count)],
+    ["Ngẫu nhiên", NF.format(hard.random_count)],
+    ["Box riêng RT-DETR / YOLO", hard.only_aux == null ? "—" : `${NF.format(hard.only_aux)} / ${NF.format(hard.only_main)}`],
+  ].map(([a, b]) => `<div class="card kpi"><span>${a}</span><b>${b}</b></div>`).join("");
+  $("#takeHard").innerHTML = `Không gán cả ${NF.format(hard.candidates)} ảnh: máy chọn <em>${NF.format(hard.points.filter((x) => x.sel).length)} ảnh đáng gán nhất</em> cho người.`;
+  scatter($("#scatter"), hard.points);
+  renderGallery(g === "random" ? "random" : "hard");
+}
+$("#hardRounds").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-r]");
+  if (b) { setRoute("ca-kho", { r: b.dataset.r }); loadHard(b.dataset.r); }
+});
+$("#hardGroup").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-g]");
+  if (b) { setRoute("ca-kho", { r: hard.round, g: b.dataset.g }); renderGallery(b.dataset.g); }
+});
+const boxCache = new Map();
+async function hardBoxes(n, id) {
+  const key = `${n}/${id}`;
+  if (!boxCache.has(key)) boxCache.set(key, api(`/api/hardboxes?round=${n}&image=${encodeURIComponent(id)}`));
+  return boxCache.get(key);
+}
+function predBoxes(d) {
+  return [
+    ...d.main.map((b) => ({ ...b, color: "#257de0", text: `Y ${clsName(b.cls)} ${f2.format(b.conf)}` })),
+    ...d.aux.map((b) => ({ ...b, color: "#f47230", dash: true, text: `R ${clsName(b.cls)} ${f2.format(b.conf)}` })),
+  ];
+}
+async function renderGallery(group) {
+  document.querySelectorAll("#hardGroup button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.g === group)));
+  const items = hard[group] || [], n = hard.round, host = $("#gallery");
+  if (!items.length) { host.innerHTML = `<div class="empty">Không có ảnh trong nhóm này.</div>`; return; }
+  host.innerHTML = "";
+  for (const it of items) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.setAttribute("aria-label", `Phóng to ${it.id}`);
+    const fig = document.createElement("figure");
+    fig.innerHTML = `<div class="shot" style="aspect-ratio:16/9"></div><figcaption title="Box chỉ YOLO thấy ${it.only_main}, chỉ RT-DETR thấy ${it.only_aux}, lệch lớp ${it.mismatch}, không chắc ${it.borderline}"><b>Điểm ${f2.format(it.score)}</b> · ${esc(it.context)} · lệch ${NF.format(it.only_main + it.only_aux + it.mismatch)} box</figcaption>`;
+    btn.appendChild(fig);
+    host.appendChild(btn);
+    hardBoxes(n, it.id).then((d) => {
+      fig.firstElementChild.replaceWith(shot(`/img/${encodeURIComponent(it.id)}${DSQ}`, d.w, d.h, predBoxes(d), `${it.id}: chỉ YOLO thấy ${it.only_main} box, chỉ RT-DETR thấy ${it.only_aux} box`, false));
+    }).catch((e) => { fig.firstElementChild.outerHTML = `<p class="error">${esc(e.message)}</p>`; });
+    btn.addEventListener("click", async () => {
+      const d = await hardBoxes(n, it.id);
+      $("#zoomTitle").textContent = `${it.id} · điểm ${f2.format(it.score)} · ${it.context}`;
+      const body = $("#zoomBody");
+      body.innerHTML = "";
+      body.appendChild(shot(`/img/${encodeURIComponent(it.id)}${DSQ}`, d.w, d.h, predBoxes(d), `${it.id} phóng to với box của hai model`));
+      body.insertAdjacentHTML("beforeend", `<div class="legend" style="margin-top:8px"><span><i style="background:var(--blue)"></i>YOLO26n: ${NF.format(d.main.length)} box</span><span><i style="background:var(--orange)"></i>RT-DETR-L (khung đứt): ${NF.format(d.aux.length)} box</span></div>`);
+      $("#zoom").showModal();
+    });
+  }
+}
+$("#zoomClose").addEventListener("click", () => $("#zoom").close());
+$("#zoom").addEventListener("click", (e) => { if (e.target === $("#zoom")) $("#zoom").close(); });
+
+/* ---------- 4. try a model ---------- */
+let models = null;
+async function loadModels() {
+  try { models = await api("/api/models"); loaded.models = true; }
+  catch (e) { $("#tryError").textContent = e.message; return; }
+  renderRounds();
+  const test = models.test || [];
+  $("#testBox").hidden = !test.length || models.main.length < 2;
+  $("#tryTestRun").textContent = `So round ${models.main[0]} và round ${models.best} trên ${test.length} ảnh test`;
+  $("#trySample").innerHTML = models.samples.length
+    ? models.samples.map((s) => `<option value="${esc(s)}">${esc(s)}</option>`).join("")
+    : `<option value="">Không có ảnh val (dataset/val/images trống)</option>`;
+}
+function renderRounds() {
+  const aux = $("#tryForm").model.value === "aux", list = aux ? models.aux : models.main;
+  const defaults = new Set([list[0], list.includes(models.best) ? models.best : list[list.length - 1]]);
+  $("#tryRounds").innerHTML = list.length
+    ? list.map((n) => `<label><input type="checkbox" name="round" value="${n}"${defaults.has(n) ? " checked" : ""}> Round ${n}${n === models.best ? " (tốt nhất)" : ""}</label>`).join("")
+    : `<span class="muted">Chưa có checkpoint.</span>`;
+}
+$("#tryForm").addEventListener("change", (e) => {
+  if (e.target.name === "model") renderRounds();
+});
+$("#tryConf").addEventListener("input", (e) => { $("#confOut").textContent = f2.format(Number(e.target.value)); });
+const readB64 = (file) => new Promise((ok, bad) => {
+  const r = new FileReader();
+  r.onload = () => ok(String(r.result).split(",")[1]);
+  r.onerror = () => bad(new Error(`Không đọc được file ${file.name}.`));
+  r.readAsDataURL(file);
+});
+
+/* chosen images: several files or a whole folder; anything that is not JPG/PNG is skipped */
+const MAX_IMAGES = 50, MAX_BYTES = 9e6;
+let chosen = [];
+function pick(files) {
+  const all = [...files], images = all.filter((f) => /\.(jpe?g|png)$/i.test(f.name));
+  const small = images.filter((f) => f.size <= MAX_BYTES).sort((a, b) => (a.webkitRelativePath || a.name).localeCompare(b.webkitRelativePath || b.name));
+  chosen = small.slice(0, MAX_IMAGES);
+  const notes = [];
+  if (all.length > images.length) notes.push(`bỏ qua ${NF.format(all.length - images.length)} file không phải JPG/PNG`);
+  if (images.length > small.length) notes.push(`bỏ qua ${NF.format(images.length - small.length)} ảnh lớn hơn 9 MB`);
+  if (small.length > MAX_IMAGES) notes.push(`chỉ lấy ${MAX_IMAGES} ảnh đầu`);
+  const folder = all[0]?.webkitRelativePath ? `thư mục “${all[0].webkitRelativePath.split("/")[0]}”: ` : "";
+  $("#pickInfo").textContent = chosen.length
+    ? `${folder}${NF.format(chosen.length)} ảnh đã chọn${notes.length ? ` (${notes.join(", ")})` : ""}.`
+    : `Không có ảnh JPG/PNG nào${notes.length ? ` (${notes.join(", ")})` : ""}. Chọn lại.`;
+}
+let running = false;
+function start(upload, preset) {
+  if (running) return;
+  runModels(upload, preset);
+}
+function pickAndRun(files) { if (running) return; pick(files); if (chosen.length) start(true); }
+for (const id of ["#tryFiles", "#tryFolder"]) $(id).addEventListener("change", (e) => { pickAndRun([...e.target.files]); e.target.value = ""; });
+$("#trySampleRun").addEventListener("click", () => start(false));
+$("#tryForm").addEventListener("submit", (e) => e.preventDefault());
+$("#tryTestRun").addEventListener("click", () => start(false, { samples: models.test, rounds: [models.main[0], models.best] }));
+
+/* drag and drop: files, or folders read recursively */
+async function walk(entry, out) {
+  if (entry.isFile) return new Promise((ok) => entry.file((f) => { out.push(f); ok(); }, ok));
+  const reader = entry.createReader();
+  for (;;) {
+    const part = await new Promise((ok) => reader.readEntries(ok, () => ok([])));
+    if (!part.length) return;
+    for (const child of part) await walk(child, out);
+  }
+}
+const drop = $("#drop");
+for (const type of ["dragover", "drop"]) addEventListener(type, (e) => e.preventDefault()); // a miss must not open the file
+drop.addEventListener("dragover", () => drop.classList.add("over"));
+drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+drop.addEventListener("drop", async (e) => {
+  drop.classList.remove("over");
+  const entries = [...e.dataTransfer.items].map((i) => i.webkitGetAsEntry?.()).filter(Boolean), files = [];
+  if (!entries.length) files.push(...e.dataTransfer.files);
+  for (const entry of entries) await walk(entry, files);
+  pickAndRun(files);
+});
+let stopRequested = false;
+$("#tryStop").addEventListener("click", () => { stopRequested = true; $("#tryStop").disabled = true; $("#tryProgress").textContent = "Đang dừng sau ảnh hiện tại…"; });
+
+function renderSummary(stats, rounds, done, total) {
+  if (total < 2) { $("#trySummary").innerHTML = ""; return; }
+  const rows = rounds.map((n) => {
+    const s = stats[n], k = s.images || 1;
+    const cls = Object.entries(s.cls).sort((a, b) => b[1] - a[1]).map(([c, v]) => `${clsName(Number(c))} ${NF.format(v)}`).join(", ");
+    return `<tr><td>Round ${n}${n === models.best ? " · tốt nhất" : ""}</td><td>${NF.format(s.images)}</td><td>${NF.format(s.boxes)}</td><td>${f2.format(s.boxes / k)}</td><td>${NF.format(Math.round(s.ms / k))}</td><td style="text-align:left;white-space:normal">${esc(cls || "—")}</td></tr>`;
+  }).join("");
+  $("#trySummary").innerHTML = `<div class="card" style="margin-top:12px"><h3>Tổng hợp ${NF.format(done)}/${NF.format(total)} ảnh</h3><p class="muted">Cùng ngưỡng conf, thời gian đo trên CPU.</p><div class="scroll"><table><thead><tr><th scope="col">Round</th><th scope="col">Ảnh đã chạy</th><th scope="col">Tổng box</th><th scope="col">Box / ảnh</th><th scope="col">ms / ảnh</th><th scope="col" style="text-align:left">Theo lớp</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+}
+
+async function runModels(upload, preset) {
+  const form = $("#tryForm"), err = $("#tryError"), out = $("#tryOut"), btn = $("#trySampleRun"), progress = $("#tryProgress");
+  err.textContent = "";
+  const rounds = preset ? preset.rounds : [...form.querySelectorAll("input[name=round]:checked")].map((i) => Number(i.value)).sort((a, b) => a - b);
+  const aux = !preset && form.model.value === "aux", conf = Number(form.conf.value);
+  if (!rounds.length) { err.textContent = "Mở “Tuỳ chọn” và chọn ít nhất một round."; return; }
+  if (!upload && !preset && !form.sample.value) { err.textContent = "Không có ảnh mẫu. Kéo ảnh của bạn vào khung trên."; return; }
+  const jobs = upload ? chosen.map((f) => ({ file: f, name: f.webkitRelativePath || f.name }))
+    : (preset ? preset.samples : [form.sample.value]).map((s) => ({ sample: s, name: s }));
+  const many = jobs.length > 1;
+  const stats = Object.fromEntries(rounds.map((n) => [n, { images: 0, boxes: 0, ms: 0, cls: {} }]));
+  stopRequested = false;
+  running = true; $("#tryTestRun").disabled = true; btn.disabled = true; btn.textContent = "Đang chạy…";
+  $("#tryStop").hidden = !many; $("#tryStop").disabled = false;
+  out.setAttribute("aria-busy", "true"); out.innerHTML = ""; $("#trySummary").innerHTML = "";
+  progress.textContent = "Đang nạp model, ảnh đầu tiên mất vài giây…"; progress.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  let done = 0;
+  for (const [i, job] of jobs.entries()) {
+    if (stopRequested) break;
+    if (many || i) progress.textContent = `Đang chạy ảnh ${NF.format(i + 1)}/${NF.format(jobs.length)}: ${job.name}`;
+    let payload, src;
+    try {
+      payload = { aux, conf, ...(job.file ? { image: await readB64(job.file) } : { sample: job.sample }) };
+      src = job.file ? URL.createObjectURL(job.file) : `/img/${encodeURIComponent(job.sample)}${DSQ}`;
+    } catch (x) { out.insertAdjacentHTML("beforeend", `<p class="error">${esc(x.message)}</p>`); continue; }
+    const row = document.createElement("div");
+    row.className = "card";
+    row.innerHTML = `<h3 style="margin-bottom:8px;overflow-wrap:anywhere" translate="no">${esc(job.name)}</h3><div class="rounds"></div>`;
+    out.appendChild(row);
+    for (const n of rounds) {
+      const card = document.createElement("figure");
+      card.innerHTML = `<p class="muted">Round ${n}: đang chạy…</p>`;
+      $(".rounds", row).appendChild(card);
+      try {
+        const r = await api("/api/predict", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...payload, round: n }) });
+        const counts = {}, st = stats[n];
+        r.boxes.forEach((b) => { counts[b.cls] = (counts[b.cls] || 0) + 1; st.cls[b.cls] = (st.cls[b.cls] || 0) + 1; });
+        st.images += 1; st.boxes += r.boxes.length; st.ms += r.ms;
+        const parts = Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([c, k]) => `${clsName(Number(c))} ${NF.format(k)}`);
+        card.innerHTML = "";
+        card.appendChild(shot(src, r.w, r.h, r.boxes.map((b) => ({ ...b, color: CLASS_COLOR[b.cls % 6], ink: b.cls === 3 ? "#1a1a1a" : "#fff", text: `${clsName(b.cls)} ${f2.format(b.conf)}` })), `Model round ${n} tìm thấy ${r.boxes.length} vật trên ${job.name}`, !many));
+        card.insertAdjacentHTML("beforeend", `<figcaption><b>Round ${n}${n === models.best ? " · tốt nhất" : ""}</b> · ${NF.format(r.boxes.length)} box · ${NF.format(Math.round(r.ms))}&nbsp;ms<br>${esc(parts.join(", ") || "không thấy vật nào ở ngưỡng này")}</figcaption>`);
+      } catch (x) { card.innerHTML = `<p class="error">Round ${n}: ${esc(x.message)}</p>`; }
+    }
+    done += 1;
+    renderSummary(stats, rounds, done, jobs.length);
+  }
+  progress.textContent = many ? (stopRequested ? `Đã dừng sau ${NF.format(done)}/${NF.format(jobs.length)} ảnh.` : `Xong ${NF.format(done)} ảnh. Rê chuột lên khung để xem lớp.`) : "";
+  running = false; $("#tryTestRun").disabled = false; btn.disabled = false; btn.textContent = "Chạy thử ảnh mẫu"; $("#tryStop").hidden = true; out.removeAttribute("aria-busy");
+}
+
+/* ---------- 6. the dataset being shown: every count and score on one screen ---------- */
+async function loadData() {
+  if (loaded.data) return;
+  const host = $("#dataBody");
+  let d;
+  try { d = await api("/api/dataset"); } catch (e) { host.innerHTML = `<p class="error">${esc(e.message)}</p>`; return; }
+  loaded.data = true;
+  const n = (v) => (v == null ? "—" : NF.format(v)), m = (v) => (v == null ? "—" : f4.format(v));
+  const signed = (v) => (v >= 0 ? "+" : "−") + f4.format(Math.abs(v));
+  const table = (head, rows) => `<div class="scroll"><table><thead><tr>${head.map((h) => `<th scope="col">${h}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+  const card = (title, note, body) => `<div class="card" style="margin-bottom:16px"><h3>${title}</h3>${note ? `<p class="muted">${note}</p>` : ""}${body}</div>`;
+  const total = (list) => (list ? list.reduce((a, b) => a + b, 0) : null);
+  const time = (s) => (s == null ? "—" : `${Math.floor(s / 60)}′${String(Math.round(s % 60)).padStart(2, "0")}″`);
+
+  const main = d.training.filter((r) => r.model === "YOLO26n");
+  const best = main.reduce((a, r) => (!a || r.map50_95 >= a.map50_95 ? r : a), null);
+  const test = d.final_tests[d.final_tests.length - 1];
+  const kpis = [
+    ["Tổng số ảnh", n(d.total)],
+    ["Ảnh có nhãn để train", n(d.labeled)],
+    ["Round đã train", n(main.length)],
+    ["mAP50-95 val tốt nhất", best ? `${f4.format(best.map50_95)}` : "—"],
+    ["mAP50-95 test", test ? f4.format(test.map50_95) : "chưa chấm"],
+  ].map(([a, b]) => `<div class="card kpi"><span>${a}</span><b>${b}</b></div>`).join("");
+
+  let html = `<div class="alert ${d.simulated ? "" : "ok"}"><b>Nguồn nhãn: ${esc(d.label_source)}.</b>${d.simulated ? " Số box “sửa” của bộ này không phải công của người; chỉ dùng để xem vòng lặp chọn ảnh và train ở quy mô lớn hơn." : ""}</div><div class="grid kpis">${kpis}</div>`;
+
+  const g = d.groups;
+  html += card("Chia tập", `Ảnh gần trùng (md5, cùng chuỗi quay, pHash lệch ≤ ${n(g.phash)} bit) luôn nằm chung một tập: ${n(g.count)} nhóm, ${n(g.multi)} nhóm nhiều ảnh, seed ${n(g.seed)}.`,
+    table(["Tập", "Số ảnh", "Còn chưa gán", "Số box (đáp án gốc)"], d.splits.map((s) => [esc(s.name), n(s.images), s.unlabeled ? n(s.unlabeled) : "—", n(total(s.boxes))])));
+
+  html += card("Số box từng lớp trong mỗi tập", "Đếm từ đáp án gốc của BDD100K (chỉ số tổng hợp).",
+    table(["Lớp", ...d.splits.map((s) => esc(s.name))], d.classes.map((c, i) => [esc(c), ...d.splits.map((s) => n(s.boxes?.[i]))])));
+
+  if (d.releases.length) html += card("Dữ liệu train qua từng round", d.simulated ? "Nhãn nạp từ đáp án gốc." : "Nhãn sau review và QC.",
+    table(["Round", "Nguồn", "Ảnh thêm", "Box thêm", ...d.classes.map(esc)], d.releases.map((r) => [`Round ${r.round}`, r.source === "train_seed" ? "seed" : "pool", n(r.images), n(total(r.boxes)), ...r.boxes.map(n)])));
+
+  if (d.training.length) html += card("Kết quả train trên tập val", "Precision, recall, mAP đo trên 300 ảnh val. Ảnh train là tổng cộng dồn.",
+    table(["Round", "Model", "Ảnh train", "Epoch", "Precision", "Recall", "mAP50", "mAP50-95", "Thời gian train", "Nơi train"],
+      d.training.map((r) => [`Round ${r.round}`, r.model, n(r.train_images), n(r.epochs), m(r.precision), m(r.recall), m(r.map50), `<b>${m(r.map50_95)}</b>`, time(r.seconds), r.where === "local" ? "GPU máy" : r.where ? "Kaggle" : "Kaggle"])));
+
+  if (d.test_compare) {
+    const rows = [];
+    for (const [model, v] of Object.entries(d.test_compare)) {
+      for (const [key, name] of [["precision", "Precision"], ["recall", "Recall"], ["map50", "mAP50"], ["map50_95", "mAP50-95"]]) {
+        rows.push([model, name, m(v.baseline[key]), m(v.final[key]), signed(v.final[key] - v.baseline[key])]);
+      }
+    }
+    html += card(`Tập test (${n(test?.images)} ảnh): round 0 so với round ${n(test?.round)}`, "Điểm round 0 chấm thêm sau khi vòng lặp đã dừng, chỉ để so, không dùng để chọn gì. Chưa kiểm định thống kê.",
+      table(["Model", "Chỉ số", "Round 0", `Round ${n(test?.round)}`, "Chênh"], rows));
+    const y = d.test_compare.YOLO26n;
+    if (y) html += card("AP50-95 từng lớp trên test (YOLO26n)", "",
+      table(["Lớp", "Round 0", `Round ${n(test?.round)}`, "Chênh"], y.baseline.per_class.map((c, i) => [esc(c.name), m(c.ap), m(y.final.per_class[i]?.ap), signed(y.final.per_class[i]?.ap - c.ap)])));
+  } else if (test) {
+    html += card(`Tập test (${n(test.images)} ảnh)`, "Chấm một lần sau khi vòng lặp dừng.",
+      table(["Model", "Round", "Precision", "Recall", "mAP50", "mAP50-95"], [[esc(test.model), n(test.round), m(test.precision), m(test.recall), m(test.map50), m(test.map50_95)]]));
+  }
+
+  const e = d.effort?.models?.yolo26n;
+  if (e) html += card("Công gán ước tính (số box mỗi ảnh)", `<span class="tag estimate">Ước lượng</span> Cho model mỗi round gán nháp ${n(d.effort.images)} ảnh val rồi so với đáp án gốc. Không phải thời gian người.`,
+    table(["Round", "Giữ nguyên", "Chỉnh khung", "Đổi lớp", "Xoá", "Phải vẽ mới", "Tổng thao tác"],
+      Object.entries(e).map(([r, v]) => [`Round ${esc(r)}`, f2.format(v.keep), f2.format(v.adjust), f2.format(v.relabel), f2.format(v.remove), f2.format(v.add), `<b>${f2.format(v.actions)}</b>`])));
+
+  html += `<div class="grid g2">${Object.entries(d.contexts).map(([title, list]) => `<div class="card"><h3>${title}</h3>${table([title, "Số ảnh", "Tỉ lệ"], list.map(([k, v]) => [esc(CONTEXT[k] || k), n(v), pct.format(v / d.total)]))}</div>`).join("")}</div>`;
+  host.innerHTML = html;
+}
+const CONTEXT = { daytime: "ban ngày", night: "ban đêm", "dawn/dusk": "bình minh / hoàng hôn", clear: "trời quang", overcast: "nhiều mây", "partly cloudy": "ít mây", rainy: "mưa", snowy: "tuyết", foggy: "sương mù", undefined: "không rõ", "city street": "phố", highway: "cao tốc", residential: "khu dân cư", "parking lot": "bãi đỗ", tunnel: "hầm", "gas stations": "cây xăng" };
+
+/* ---------- 7. roadmap mock-up: draws the chosen label type, stores nothing ---------- */
+const mockClasses = ["ô tô", "xe buýt", "biển báo", "người đi bộ"];
+function renderMockClasses() { $("#mockClasses").innerHTML = mockClasses.map((c) => `<span class="chip">${esc(c)}</span>`).join(""); }
+$("#mockAdd").addEventListener("click", () => {
+  const v = $("#mockClass").value.trim();
+  if (v && !mockClasses.includes(v)) { mockClasses.push(v); renderMockClasses(); }
+  $("#mockClass").value = "";
+});
+$("#mockClass").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#mockAdd").click(); });
+function drawMock(type) {
+  const car = `<rect width="400" height="230" fill="#e9eef4"/><rect y="170" width="400" height="60" fill="#cfd6de"/><path d="M80 170 L95 130 Q105 112 130 110 L235 110 Q258 112 275 135 L315 145 Q330 150 330 170 Z" fill="#7d93ab"/><circle cx="130" cy="172" r="22" fill="#2b3440"/><circle cx="280" cy="172" r="22" fill="#2b3440"/>`;
+  const mark = `fill="none" stroke="#0067c0" stroke-width="3"`;
+  const shapes = {
+    box: `<rect x="78" y="108" width="254" height="86" ${mark}/>`,
+    poly: `<path d="M80 170 L95 130 Q105 112 130 110 L235 110 Q258 112 275 135 L315 145 Q330 150 330 170 L303 172 Q298 194 280 194 Q262 194 258 172 L152 172 Q148 194 130 194 Q112 194 108 172 Z" fill="rgba(0,103,192,.3)" stroke="#0067c0" stroke-width="3"/>`,
+    rot: `<polygon points="70,118 325,100 338,188 83,206" ${mark}/><circle cx="197" cy="90" r="6" fill="#0067c0"/>`,
+    kp: `<polyline points="90,160 130,110 235,110 315,148" ${mark}/><line x1="130" y1="172" x2="280" y2="172" stroke="#0067c0" stroke-width="3"/>${[[90, 160], [130, 110], [235, 110], [315, 148], [130, 172], [280, 172]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="7" fill="#f47230" stroke="#fff" stroke-width="2"/>`).join("")}`,
+  };
+  const notes = { box: "Khung chữ nhật: đang dùng trong đồ án.", poly: "Phân vùng: viền sát vật, cần model segmentation.", rot: "Khung xoay: cho vật nghiêng, ảnh từ trên cao.", kp: "Keypoint: các điểm mốc, ví dụ góc xe hay khớp người." };
+  $("#mockArt").innerHTML = car + shapes[type];
+  $("#mockNote").textContent = notes[type];
+  document.querySelectorAll("#mockType button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.t === type)));
+}
+$("#mockType").addEventListener("click", (e) => { const b = e.target.closest("button[data-t]"); if (b) drawMock(b.dataset.t); });
+renderMockClasses();
+drawMock("box");
+
+/* ---------- dataset switch: a full reload, so no number of one set stays on screen ---------- */
+async function loadDatasets() {
+  let list;
+  try { list = await api("/api/datasets"); } catch { return; }
+  if (!list || list.length < 2) return;
+  const current = DS || list[0].key, host = $("#datasets");
+  host.hidden = false;
+  host.innerHTML = list.map((x) => `<button type="button" data-ds="${esc(x.key)}" aria-pressed="${x.key === current}">${esc(x.label)}${x.simulated ? " · mô phỏng" : ""}</button>`).join("");
+  host.addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-ds]");
+    if (!b || b.dataset.ds === current) return;
+    location.href = `${location.pathname}?ds=${encodeURIComponent(b.dataset.ds)}#${route().view}`;
+  });
+}
+
+loadDatasets();
+show();
+</script>
+</body>
+</html>
