@@ -235,7 +235,7 @@ input[type=range] { accent-color: var(--accent); width: 140px; }
 <div id="snapBanner">
   <b>Mô phỏng active learning trên bộ 10K bằng nhãn gốc BDD100K</b> — bước review/QC được nạp nhãn gốc,
   <b>không phải người gán</b>. Số liệu chụp lúc 12:17 ngày 13/12/2026; đã chấm test (màn 6).
-  <a href="thu.html">Kết quả người review thật (bộ 2K) →</a> &nbsp; <a href="data.html">Bộ dữ liệu 2K / 10K và hướng phát triển →</a>
+  <a href="#human">Kết quả người review thật (bộ 2K) →</a>
 </div>
 
 
@@ -259,6 +259,9 @@ input[type=range] { accent-color: var(--accent); width: 140px; }
   <a href="#rounds" data-k="rounds"><span class="k">5</span>Qua các round<span class="badge" id="nbRounds"></span></a>
   <a href="#test" data-k="test"><span class="k">6</span>Chấm test<span class="badge" id="nbTest"></span></a>
   <a href="#models" data-k="models"><span class="k">7</span>Model &amp; thử model<span class="badge" id="nbModels"></span></a>
+  <a href="#sets" data-k="sets"><span class="k">8</span>Bộ dữ liệu 2K / 10K<span class="badge"></span></a>
+  <a href="#human" data-k="human"><span class="k">9</span>Người review thật (2K)<span class="badge"></span></a>
+  <a href="#road" data-k="road"><span class="k">10</span>Hướng phát triển<span class="badge"></span></a>
   <div class="side-status" id="sideStatus"></div>
 </nav>
 <main>
@@ -476,6 +479,18 @@ input[type=range] { accent-color: var(--accent); width: 140px; }
   </div>
   <div id="testResults" class="grid"></div>
 </section>
+<section class="screen" id="sec-sets" data-sec="sets">
+  <iframe src="data.html?in=1#du-lieu" title="Bộ dữ liệu 2K và 10K" loading="lazy"
+    style="width:100%;height:calc(100vh - 170px);min-height:560px;border:0;border-radius:10px;background:#fff"></iframe>
+</section>
+<section class="screen" id="sec-human" data-sec="human">
+  <iframe src="thu.html?in=1#tong-quan" title="Kết quả người review thật, bộ 2K" loading="lazy"
+    style="width:100%;height:calc(100vh - 170px);min-height:560px;border:0;border-radius:10px;background:#fff"></iframe>
+</section>
+<section class="screen" id="sec-road" data-sec="road">
+  <iframe src="data.html?in=1#huong-phat-trien" title="Hướng phát triển" loading="lazy"
+    style="width:100%;height:calc(100vh - 170px);min-height:560px;border:0;border-radius:10px;background:#fff"></iframe>
+</section>
 </main>
 </div>
 
@@ -576,7 +591,7 @@ document.addEventListener("mousemove", (e) => {
 
 /* ════════════════════════════ 6. settings (first: others read it) ════════════════════════════ */
 const ACCENTS = [["#257de0", "Xanh dương"], ["#6a4ce2", "Tím"], ["#00b894", "Xanh lục"], ["#e0569b", "Hồng"]];
-const SECTIONS = [["pipeline", "01 · Điều khiển & luồng"], ["data", "02 · Thêm dữ liệu"], ["specs", "03 · Thông số kỹ thuật"], ["compare", "04 · So sánh 2 model"], ["rounds", "05 · Hiệu năng qua round"], ["test", "06 · Chấm test"], ["models", "07 · Model & thử model"]];
+const SECTIONS = [["pipeline", "01 · Điều khiển & luồng"], ["data", "02 · Thêm dữ liệu"], ["specs", "03 · Thông số kỹ thuật"], ["compare", "04 · So sánh 2 model"], ["rounds", "05 · Hiệu năng qua round"], ["test", "06 · Chấm test"], ["models", "07 · Model & thử model"], ["sets", "08 · Bộ dữ liệu 2K / 10K"], ["human", "09 · Người review thật (2K)"], ["road", "10 · Hướng phát triển"]];
 const prefs = Object.assign({ theme: "dark", density: "comfy", font: 14, accent: "#257de0", hidden: [] }, JSON.parse(localStorage.getItem("m50-prefs") || "{}"));
 function applyPrefs() {
   const root = document.documentElement;

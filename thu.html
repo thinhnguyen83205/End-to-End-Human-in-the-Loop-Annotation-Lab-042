@@ -170,6 +170,8 @@ details.adv .try { margin-top: 10px; }
   :root.embed .opts label:has(input:checked) { background: #1b2b45; color: var(--text); }
 </style>
 <script>if (new URLSearchParams(location.search).has("embed")) document.documentElement.classList.add("embed");</script>
+<style>:root.in .skip, :root.in .top .bar { display: none; }</style>
+<script>if (new URLSearchParams(location.search).has("in")) document.documentElement.classList.add("in");</script>
 </head>
 <body>
 <a class="skip" href="#main">Bỏ qua tới nội dung</a>
